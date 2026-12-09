@@ -21,7 +21,8 @@ test('V2.12: original assets identical, mouth rig quality across seven visemes a
  assert.equal(readFileSync(new URL('totodile-default.json',p),'utf8'),readFileSync(new URL('totodile-default.json',old),'utf8'));
  const {api}=harness(js,assets);
  for(const m of [assets.fullMesh,assets.headMesh]){const cache=api.buildMouthRig(m);assert.ok(cache.corners>=10&&cache.tongue>=2);
-  for(const v of api.VISEMES){const points=m.vertices.map((p,i)=>api.mouthPoint(i,...p,cache,v[1],v[2],v[3]));const q=quality(m,points);assert.equal(q.flips,0);assert.ok(q.minDot>.2&&q.minRatio>.3);}
+  const cases=[...api.VISEMES];for(let i=0;i<7;i++)for(let j=i+1;j<7;j++)cases.push(api.VISEMES[i].map((v,k)=>(v+api.VISEMES[j][k])*.5));
+  for(const v of cases){const points=m.vertices.map((p,i)=>api.mouthPoint(i,...p,cache,v[1],v[2],v[3]));const q=quality(m,points);assert.equal(q.flips,0);assert.ok(q.minDot>.2&&q.minRatio>.3);}
  }
 });
 test('V2.12: acoustic proxy, two bytes per hop, precise manual cue parsing',()=>{
@@ -33,4 +34,12 @@ test('V2.12: rasterizer in both views and modes, all seven visemes, restore',()=
  const h=harness(js,assets);h.node('resetFace').onclick();let time=100;
  for(const view of ['fullView','headView']){h.node(view).onclick();for(const mode of ['flat','smooth']){h.node('renderMode').value=mode;h.node('renderMode').onchange();for(const v of h.api.VISEME_NAMES){h.node('viseme').value=v;h.node('viseme').onchange();for(let n=0;n<4;n++){time+=33;assert.ok(h.frame(time));assert.ok(h.win.rigDiagnostics.points().every(Number.isFinite));}assert.equal(h.win.rigDiagnostics.mouth().viseme,v);}}}
  h.node('cueText').value='0 M\n0.1 A\n0.3 L';h.node('applyCues').onclick();assert.equal(h.win.rigDiagnostics.mouth().cues,3);h.replace(assets);h.frame(time+33);assert.equal(h.queue.length,1);assert.equal(h.win.rigDiagnostics.mouth().cues,0);
+});
+
+test('V2.12: embedded real WAV produces multiple acoustic classes',()=>{
+ const {api:a}=harness(js,assets),buf=Buffer.from(assets.voiceDemo.split(',')[1],'base64');
+ assert.equal(buf.readUInt16LE(22),1);assert.equal(buf.readUInt16LE(34),16);
+ const rate=buf.readUInt32LE(24),samples=Float32Array.from({length:buf.readUInt32LE(40)/2},(_,i)=>buf.readInt16LE(44+i*2)/32768);
+ const voice=a.analyzeSpeech({sampleRate:rate,length:samples.length,numberOfChannels:1,getChannelData:()=>samples});
+ assert.ok(voice.peak>0);assert.ok(new Set(Array.from(voice.packed).filter((_,i)=>i%2===1)).size>=3);
 });

@@ -101,7 +101,7 @@ const VISEME_NAMES=['M','A','E','I','O','U','L'];
 const VISEMES=[[0,0,0,0],[32,.25,.20,.12],[20,.72,.45,.30],[10,1,.55,.22],[25,-.80,-.18,.12],[12,-1,-.12,.25],[18,.24,.32,1]];
 const mouthS=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 const mouthBand=(x,a,b,c,d)=>mouthS((x-a)/(b-a))*mouthS((d-x)/(d-c));
-const MOUTH_GAIN=0.05764800999999997;
+const MOUTH_GAIN=1;
 function buildMouthRig(mesh){
  const n=mesh.vertices.length,materials=new Uint16Array(n),edge=new Float32Array(n);edge.fill(Infinity);
  for(let f=0;f<mesh.triangles.length;f++){
@@ -123,7 +123,30 @@ function buildMouthRig(mesh){
    if(w>.001){weights[i*3+2]=limit*w;tongue++;}
   }
  }
- return {weights,corners,tongue};
+ // Quality guard at model setup only: reduce just the vertices of risky triangles.
+ // Precompute the affected faces and their bind/rotated reference normals.
+ const rig=mesh.animation.jaw,p=rig.pivot;
+ const cases=[...VISEMES];
+ // Sample between shapes as well as the endpoints; no per-frame topology tests.
+ for(let a=0;a<VISEMES.length;a++)for(let b=a+1;b<VISEMES.length;b++)cases.push(VISEMES[a].map((v,k)=>(v+VISEMES[b][k])*.5));
+ const affected=mesh.triangles.filter(f=>f.some(i=>weights[i*3]||weights[i*3+1]||weights[i*3+2]));
+ const normal=(a,b,c)=>{const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];return [uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];};
+ const rotate=(v,i,c,s)=>{const w=rig.vertexWeights[i]/255,dy=v[1]-p[1],dz=v[2]-p[2];return [v[0],v[1]+w*(dy*c+dz*s-dy),v[2]+w*(-dy*s+dz*c-dz)];};
+ const poses=[0,10,23,33].map(a=>{const r=(23-a)*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return {c,s,faces:affected.map(f=>{const v=f.map(i=>rotate(mesh.vertices[i],i,c,s)),n=normal(...v);return {f,n,l:Math.hypot(...n)};})};});
+ const cache={weights,corners,tongue};
+ for(let pass=0;pass<22;pass++){
+  const bad=new Set();
+  for(const pose of poses)for(const v of cases)for(const item of pose.faces){
+   if(item.l<1e-10)continue;
+   const q=normal(...item.f.map(i=>rotate(mouthPoint(i,...mesh.vertices[i],cache,v[1],v[2],v[3]),i,pose.c,pose.s)));
+   const r=Math.hypot(...q),dot=item.n[0]*q[0]+item.n[1]*q[1]+item.n[2]*q[2];
+   if(r/item.l<.40||r<1e-12||dot/(item.l*r)<.35)for(const i of item.f)bad.add(i);
+  }
+  if(!bad.size)return cache;
+  for(const i of bad){weights[i*3]*=.55;weights[i*3+1]*=.55;weights[i*3+2]*=.55;}
+ }
+ // Conservative fallback for unexpected imported geometry.
+ weights.fill(0);return {...cache,corners:0,tongue:0};
 }
 function mouthPoint(i,x,y,z,cache,width,lift,tongue){
  const k=i*3,w=cache.weights,dx=w[k]*width,dy=w[k+1]*lift,t=w[k+2]*tongue;
