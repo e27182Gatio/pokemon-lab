@@ -14,3 +14,26 @@ N16R8, QIO/OPI, 16 MiB Flash, 8 MiB PSRAM, mismo ILI9341 SPI (CS 10, DC 9, MOSI 
 
 ## Desarrollo
 Abrir carpeta de fuentes V2 en VS Code con PlatformIO, pio run -e n16r8. Mantiene el toolchain de V1. CI ofrece paquete independiente para evitar descargas en Mac. Usa scripts/profile.py fast/real si deseas cambiar perfiles; detén Wokwi primero. REAL puede saturar el computador. No flashees el BIN completo a hardware antes de verificar modelo/pinout/voltajes y respaldar datos. El táctil y audio aún no están implementados. Créditos del modelo titokun, autorización declarada por usuario.
+
+## Actualizar firmware desde VS Code sin PlatformIO
+Requisitos: Python 3.9+ y GitHub CLI (gh). Instalar una vez en Mac con Homebrew:
+```sh
+brew install gh
+gh auth login --hostname github.com --web
+```
+La sesión de GitHub en VS Code no garantiza sesión de gh. El script utiliza la credencial gestionada por gh, nunca imprime ni guarda el token. Si ya usas gh autenticado, omite login. No requiere un PAT manual.
+En el paquete ZIP actualizado, las tareas ya vienen incluidas. Detener Wokwi, guardar cambios de wokwi.toml, Cmd+Shift+P > Tasks: Run Task > Pokemon Link 3D: Actualizar firmware V2. Después iniciar Wokwi. El actualizador no reinicia ni modifica Wokwi durante ejecución; debes detenerlo antes. O ejecutar desde la raíz de la carpeta abierta:
+```sh
+python3 scripts/update_firmware.py update
+```
+Para instalar en una carpeta de simulación V2 existente, conservar sus archivos, abrir terminal en esa carpeta:
+```sh
+mkdir -p scripts
+curl -fL https://raw.githubusercontent.com/e27182Gatio/pokemon-lab/main/PokemonLink3D/V2.12-E1-Turbo-Local-V2/scripts/update_firmware.py -o scripts/update_firmware.py
+python3 scripts/update_firmware.py install-tasks
+```
+Si tasks.json tiene comentarios JSONC, el instalador se negará a sobreescribirlo; usar el comando manual de actualización o añadir la tarea manualmente. En una carpeta de fuentes sin .pio compilado, el actualizador permite primera instalación (ningún BIN/ELF previo). Requiere wokwi.toml con claves firmware y elf, rutas relativas dentro de la carpeta.
+Selecciona la compilación exitosa de main más reciente con artifact no expirado, entre hasta 100 ejecuciones exitosas del workflow e1-turbo-local-v2.yml. Valida SHA-256 del ZIP según API de GitHub y hashes de los tres binarios según manifiesto, bootloader ESP32/tabla de particiones/app y ELF Xtensa; no extrae ni ejecuta código del ZIP. No usa otras ramas ni workflows. Requiere acceso al artifact autenticado; un fallo de red o de integridad no activa archivos. Esta verificación no sustituye la confianza en el repositorio y en sus workflows.
+Guarda binarios versionados en .firmware/versions/<run>-<artifact>/; respalda BIN/ELF activos y config previa en .firmware/backups/; cambia exclusivamente las rutas firmware/elf de wokwi.toml mediante reemplazo atómico, sin tocar diagram.json, perfiles ni fuentes. No borra versiones o respaldos. Una ejecución repetida no vuelve a descargar una versión ya activa y validada. No se autoactualiza el propio script; si cambia, actualizarlo por Git o con nueva descarga revisada.
+Tarea Pokemon Link 3D: Restaurar firmware anterior (o python3 scripts/update_firmware.py restore) activa el respaldo más reciente, verifica sus hashes y respalda primero la versión activa, de modo que se puede deshacer la restauración. Tarea Estado del firmware muestra rutas, hashes y metadatos si existen. El restaurador no necesita red ni gh. Conservar los directorios .firmware mientras estén referenciados por wokwi.toml.
+Pruebas de Python: python3 -m unittest discover -s tests -v desde la carpeta V2. Usan artifacts sintéticos, no credenciales ni red. La descarga real requiere verificar en el Mac con la cuenta autenticada.
