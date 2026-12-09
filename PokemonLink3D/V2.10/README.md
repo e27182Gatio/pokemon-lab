@@ -2,34 +2,35 @@
 Demo: https://e27182gatio.github.io/pokemon-lab/pokemon-link-3d/v2-10/
 V2.9 y V2.8 permanecen intactas.
 Referencia visual: https://legends.pokemon.com/es-es/story-world/pokemon/totodile (no se usa malla oficial).
-Esculpido offline reproducible por `node PokemonLink3D/V2.10/generate.mjs`: relajación localizada y desplazamiento convexo en hocico, mejillas y abdomen; limita movimiento a 42% de arista mínima y protege vértices incidentes a dientes, boca, lengua, ojos y crestas. Comparte desplazamientos cabeza/cuerpo. Sin nuevos triángulos: cuerpo 1143/2282, cabeza 608/1212. Rig, pivotes, materiales, paletas y WAV idénticos. Smooth/Low Poly de V2.9.
+Esculpido offline reproducible por `node PokemonLink3D/V2.10/generate.mjs`: relajación localizada y desplazamiento convexo con atenuación local por caras de riesgo en hocico, mejillas y abdomen; limita movimiento a 42% de arista mínima y protege vértices incidentes a dientes, boca, lengua, ojos y crestas. Comparte desplazamientos cabeza/cuerpo. Sin nuevos triángulos: cuerpo 1143/2282, cabeza 608/1212. Rig, pivotes, materiales, paletas y WAV idénticos. Smooth/Low Poly de V2.9.
 Métricas de malla (unidades normalizadas, no cm):
 ```json
 {
-  "strength": 0.08235429999999996,
+  "meanLocalFactor": 0.9942464074803149,
+  "attenuationPasses": 4,
   "full": {
-    "changed": 186,
-    "max": 0.0058923546077354096,
+    "changed": 189,
+    "max": 0.07154883210475561,
     "regionCounts": [
       47,
       41,
       81
     ],
-    "minDot": 0.5543642376357799,
-    "minRatio": 0.7372933127018593,
+    "minDot": 0.3973346681263829,
+    "minRatio": 0.5758562569458123,
     "flips": 0,
     "checked": 9128
   },
   "head": {
     "changed": 96,
-    "max": 0.003987053587061481,
+    "max": 0.04841341054113217,
     "regionCounts": [
       47,
       41,
       0
     ],
-    "minDot": 0.9721060019355776,
-    "minRatio": 0.7840034029742392,
+    "minDot": 0.5458803903315026,
+    "minRatio": 0.5758562569458123,
     "flips": 0,
     "checked": 4848
   }

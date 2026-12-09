@@ -65,18 +65,32 @@ export function generate(source){
  // keep its generated neck cap and independently protected boundaries unchanged.
  const forbidden=new Set(h.vertices.flatMap((v,i)=>!headProtected[i]&&map.has(key(v))?[map.get(key(v))]:[]));
  for(const i of forbidden)target[i]=m.vertices[i].slice();
- let strength=1,full,head,qf,qh;
- for(let attempt=0;attempt<20;attempt++){
-  full=m.vertices.map((v,i)=>v.map((x,k)=>Number((x+(target[i][k]-x)*strength).toFixed(8))));
-  head=h.vertices.map((v,i)=>{const j=map.get(key(v));return j!==undefined&&headProtected[i]?v.map((x,k)=>Number((x+full[j][k]-m.vertices[j][k]).toFixed(8))):v.slice();});
-  qf=quality(m,full);qh=quality(h,head);
-  if(qf.flips===0&&qh.flips===0&&qf.minDot>.20&&qh.minDot>.20&&qf.minRatio>.30&&qh.minRatio>.30)break;
-  strength*=.7;
+ // Attenuate only vertices incident to problematic faces, not the whole model.
+ const factors=new Float64Array(m.vertices.length);factors.fill(1);
+ const headMap=h.vertices.map(v=>map.get(key(v)));
+ function risky(mesh,verts){
+  const bad=new Set();
+  for(const opening of [0,10,23,33]){
+   const a=pose(mesh,mesh.vertices,opening),b=pose(mesh,verts,opening);
+   for(const f of mesh.triangles){const n=normal(a,f),q=normal(b,f),l=norm(n),r=norm(q);if(l<1e-10)continue;
+    if(r/l<=.40||r<1e-12||dot(n,q)/(l*r)<=.35)for(const i of f)bad.add(i);
+   }
+  }return bad;
  }
+ let full,head,qf,qh,passes=0;
+ for(;passes<40;passes++){
+  full=m.vertices.map((v,i)=>v.map((x,k)=>Number((x+(target[i][k]-x)*factors[i]).toFixed(8))));
+  head=h.vertices.map((v,i)=>{const j=headMap[i];return j!==undefined&&headProtected[i]?v.map((x,k)=>Number((x+full[j][k]-m.vertices[j][k]).toFixed(8))):v.slice();});
+  const bad=risky(m,full);for(const i of risky(h,head)){const j=headMap[i];if(j!==undefined)bad.add(j);}
+  if(!bad.size)break;
+  for(const i of bad)factors[i]*=.55;
+ }
+ qf=quality(m,full);qh=quality(h,head);
  if(qf.flips||qh.flips||qf.minDot<=.20||qh.minDot<=.20||qf.minRatio<=.30||qh.minRatio<=.30)throw Error('Sculpt failed quality gate');
+ const strength=factors.reduce((a,b)=>a+b,0)/factors.length;
  out.fullMesh.vertices=full;out.headMesh.vertices=head;
  const summarize=(m,v)=>{let changed=0,max=0,regionCounts=[0,0,0];for(let i=0;i<v.length;i++){const d=norm(sub(v[i],m.vertices[i]));if(d>1e-6){changed++;max=Math.max(max,d);regions(m.vertices[i]).forEach((w,k)=>{if(w>.05)regionCounts[k]++});}}return {changed,max,regionCounts};};
- const metrics={strength,full:{...summarize(m,full),...qf},head:{...summarize(h,head),...qh}};
+ const metrics={meanLocalFactor:strength,attenuationPasses:passes,full:{...summarize(m,full),...qf},head:{...summarize(h,head),...qh}};
  out.fullMesh.sculpt={version:'2.10',method:'localized convex sculpt / vertex relaxation',...metrics.full};
  out.headMesh.sculpt={version:'2.10',method:'shared full-mesh displacement',...metrics.head};
  return {assets:out,metrics};
