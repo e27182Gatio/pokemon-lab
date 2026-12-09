@@ -1,0 +1,31 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Wokwi: FAST (32 MHz)",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "scripts/profile.py",
+        "fast"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Wokwi: REAL (max)",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "scripts/profile.py",
+        "real"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    }
+  ]
+}
