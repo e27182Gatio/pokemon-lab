@@ -20,7 +20,10 @@ jobs:
           arduino-cli core install esp32:esp32@3.2.1 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli lib install "Adafruit ILI9341" "Adafruit GFX Library" "Adafruit BusIO"
       - run: arduino-cli compile --fqbn esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi --output-dir build-e1 PokemonLink3D/V2.12-E1/sketch
+      - run: arduino-cli compile --fqbn esp32:esp32:esp32s3:FlashSize=16M,PSRAM=disabled --output-dir build-e1-safe PokemonLink3D/V2.12-E1/sketch-safe
       - uses: actions/upload-artifact@v4
         with:
           name: pokemon-link-3d-e1-esp32s3
-          path: build-e1/
+          path: |
+            build-e1/
+            build-e1-safe/
