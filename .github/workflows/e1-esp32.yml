@@ -1,0 +1,26 @@
+name: E1 ESP32-S3 firmware build
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'PokemonLink3D/V2.12-E1/**'
+      - '.github/workflows/e1-esp32.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  esp32s3:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.2.1 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install "Adafruit ILI9341" "Adafruit GFX Library" "Adafruit BusIO"
+      - run: arduino-cli compile --fqbn esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi --output-dir build-e1 PokemonLink3D/V2.12-E1/sketch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pokemon-link-3d-e1-esp32s3
+          path: build-e1/
