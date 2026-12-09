@@ -57,4 +57,22 @@ try {
   await page.waitForFunction(()=>window.rigDiagnostics.render().fps>0);
   if(errors.length)throw new Error(errors.join('\n'));
   console.log('Totodile V2.9: carga automática, modos, paleta, importación, restauración y FPS OK.');
+  const v210=await page.goto('http://127.0.0.1:4173/pokemon-lab/pokemon-link-3d/v2-10/');
+  if(!v210?.ok())throw new Error('V2.10 HTTP '+v210?.status());
+  await page.locator('#engineUI').waitFor({state:'visible'});
+  await page.waitForFunction(()=>window.rigDiagnostics?.render().triangles===1212);
+  await page.locator('#fullView').click();
+  await page.locator('#renderMode').selectOption('flat');
+  await page.waitForFunction(()=>window.rigDiagnostics.render().mode==='flat'&&window.rigDiagnostics.render().triangles===2282);
+  await page.locator('#joy').click();
+  await page.waitForFunction(()=>window.rigDiagnostics.pose().opening===33);
+  await page.locator('#renderMode').selectOption('smooth');
+  await page.locator('#palette').selectOption('shiny');
+  await page.waitForFunction(()=>window.rigDiagnostics.render().mode==='smooth');
+  await page.locator('#localFile').setInputFiles('public/pokemon-link-3d/v2-9/totodile-default.json');
+  await page.waitForFunction(()=>document.querySelector('#loadStatus').textContent.includes('Alternativa local cargada'));
+  await page.locator('#restoreDefault').click();
+  await page.waitForFunction(()=>document.querySelector('#loadStatus').textContent.includes('predeterminado cargado'));
+  if(errors.length)throw new Error(errors.join('\n'));
+  console.log('Totodile V2.10: geometría, modos, mandíbula, importación V2.9 y restauración OK.');
 } finally {await browser.close();}
