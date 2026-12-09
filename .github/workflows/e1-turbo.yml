@@ -1,0 +1,35 @@
+name: E1 Turbo ESP32-S3 no PSRAM
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'PokemonLink3D/V2.12-E1-Turbo/**'
+      - '.github/workflows/e1-turbo.yml'
+      - 'tests/pokemon-link-3d-turbo.test.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/pokemon-link-3d-turbo.test.mjs
+  esp32s3:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.2.1 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install "Adafruit ILI9341" "Adafruit GFX Library" "Adafruit BusIO"
+      - run: arduino-cli compile --fqbn esp32:esp32:esp32s3:FlashSize=16M,PSRAM=disabled --output-dir build-turbo PokemonLink3D/V2.12-E1-Turbo/sketch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pokemon-link-3d-e1-turbo-no-psram
+          path: build-turbo/
