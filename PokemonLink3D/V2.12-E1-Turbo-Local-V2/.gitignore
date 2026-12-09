@@ -1,4 +1,5 @@
 .pio/
+dist-wokwi/
 .vscode/.browse.c_cpp.db*
 .vscode/ipch/
 __pycache__/

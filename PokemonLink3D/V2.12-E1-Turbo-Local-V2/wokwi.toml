@@ -1,0 +1,4 @@
+[wokwi]
+version = 1
+firmware = '.pio/build/n16r8/firmware.merged.bin'
+elf = '.pio/build/n16r8/firmware.elf'
