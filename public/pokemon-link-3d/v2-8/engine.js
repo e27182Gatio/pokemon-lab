@@ -4,6 +4,10 @@ function readV28Assets(text){
  const m=text.match(/const fullMesh=(\{[\s\S]*?\});\s*const headMesh=(\{[\s\S]*?\});\s*let mesh=fullMesh;/);
  const a=text.match(/const voiceDemo='(data:audio\/wav;base64,[A-Za-z0-9+/=]+)';/);
  if(!m||!a)throw Error('Selecciona Totodile_V2_8_interactivo.html del paquete V2.8');
+ return validateV28Assets({fullMesh:JSON.parse(m[1]),headMesh:JSON.parse(m[2]),voiceDemo:a[1]});
+}
+function validateV28Assets(assets){
+ if(!assets||typeof assets.voiceDemo!=='string'||assets.voiceDemo.length>1800000||!/^data:audio\/wav;base64,UklGR[A-Za-z0-9+/=]+$/.test(assets.voiceDemo))throw Error('Audio WAV inválido');
  function valid(d,n,t,format){
   const arr=(x,l,test)=>Array.isArray(x)&&x.length===l&&x.every(test);
   const num=x=>typeof x==='number'&&Number.isFinite(x);
@@ -14,7 +18,7 @@ function readV28Assets(text){
   const a=d.animation;if(!a||!arr(a.jaw?.pivot,3,coord)||!arr(a.head?.pivot,3,coord)||!arr(a.jaw?.vertexWeights,n,byte)||!arr(a.head?.vertexWeights,n,byte)||!arr(a.body?.weights,n,w=>arr(w,4,byte))||!arr(a.touch?.weights,n,byte)||!num(a.touch?.radius)||a.touch.radius<=0||a.touch.radius>2||!num(a.touch?.maxDisplacement)||a.touch.maxDisplacement<0||a.touch.maxDisplacement>1||!Array.isArray(a.clip?.keys)||a.clip.keys.length<2||a.clip.keys.length>100||!a.clip.keys.every(k=>arr(k,2,num)&&k[0]>=0&&k[0]<=10&&k[1]>=0&&k[1]<=33))throw Error('Rig inválido');
   return d;
  }
- return {fullMesh:valid(JSON.parse(m[1]),1143,2282,'PokemonLink3D-material-mesh-rig-v4'),headMesh:valid(JSON.parse(m[2]),608,1212,'PokemonLink3D-head-rig-v1'),voiceDemo:a[1]};
+ return {fullMesh:valid(assets.fullMesh,1143,2282,'PokemonLink3D-material-mesh-rig-v4'),headMesh:valid(assets.headMesh,608,1212,'PokemonLink3D-head-rig-v1'),voiceDemo:assets.voiceDemo};
 }
 
 function startEngine({fullMesh,headMesh,voiceDemo}){
@@ -63,7 +67,7 @@ function buildEnvelope(buf){const n=Math.max(1,Math.round(buf.sampleRate*voiceHo
 function voiceOpening(){let a=0;if(!voiceAudio.paused&&!voiceAudio.ended&&voiceCurve.length){const x=voiceAudio.currentTime/voiceHop-.5,i=Math.floor(x),f=x-i;const at=k=>k<0||k>=voiceCurve.length?0:voiceCurve[k];a=at(i)*(1-f)+at(i+1)*f;}a=Math.max(0,Math.min(33,a));$('voiceMeter').value=a;$('voiceAngle').textContent=a.toFixed(1)+'°';return a;}
 function stopVoice(reset=true){voiceGeneration++;voiceAudio.pause();if(reset&&Number.isFinite(voiceAudio.duration))voiceAudio.currentTime=0;$('voiceMeter').value=0;$('voiceAngle').textContent='0.0°';if(mode==='voice'){mode='';setOpen(0)}$('voiceStatus').textContent='Voz detenida.';}
 async function loadVoice(blob,name,play){const ticket=++voiceGeneration;voiceAudio.pause();voiceCurve=[];voicePeak=0;if(mode==='voice'){mode='';setOpen(0)}$('voiceStatus').textContent='Analizando '+name+'…';try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('AudioContext no disponible');voiceContext??=new AC();const buf=await voiceContext.decodeAudioData(await blob.arrayBuffer());if(ticket!==voiceGeneration)return;if(buf.duration>300)throw Error('El audio supera cinco minutos');if(!buf.length)throw Error('Audio vacío');voiceCurve=buildEnvelope(buf);voicePeak=voiceCurve.reduce((m,v)=>Math.max(m,v),0);if(voiceURL)URL.revokeObjectURL(voiceURL);voiceURL=URL.createObjectURL(blob);voiceAudio.src=voiceURL;$('voiceStatus').textContent=name+' · '+buf.duration.toFixed(1)+' s · listo';if(play){try{await voiceAudio.play()}catch(e){$('voiceStatus').textContent='Pulsa reproducir en el control de audio.';}}}catch(e){if(ticket===voiceGeneration){voiceCurve=[];voiceAudio.removeAttribute('src');voiceAudio.load();$('voiceStatus').textContent='No se pudo cargar: '+e.message;}}}
-$('demoVoice').onclick=async()=>{try{const blob=await(await fetch(voiceDemo)).blob();await loadVoice(blob,'Voz demo de Totodile',true);}catch(e){$('voiceStatus').textContent=e.message;}};
+$('demoVoice').onclick=async()=>{try{const generation=voiceGeneration,source=voiceDemo;const blob=await(await fetch(source)).blob();if(generation!==voiceGeneration||source!==voiceDemo)return;await loadVoice(blob,'Voz demo de Totodile',true);}catch(e){$('voiceStatus').textContent=e.message;}};
 $('voiceFile').onchange=()=>{const file=$('voiceFile').files[0];if(!file)return;if(file.size>25*1024*1024){$('voiceStatus').textContent='Límite de archivo: 25 MB.';return}loadVoice(file,file.name,false);};
 $('stopVoice').onclick=()=>stopVoice();
 voiceAudio.addEventListener('play',()=>{if(!voiceCurve.length){voiceAudio.pause();return}if(mode!=='voice'){setExpression('idle');setMode('voice');}$('voiceStatus').textContent='Hablando · audio real';});
@@ -72,8 +76,52 @@ voiceAudio.addEventListener('ended',()=>{if(mode==='voice'){setMode('');setOpen(
 voiceAudio.addEventListener('error',()=>{$('voiceStatus').textContent='Error de reproducción del audio.';if(mode==='voice'){setMode('');setOpen(0)}});
 
 setView(true);setTool("stretch");requestAnimationFrame(frame);
+return function replaceModel(assets){
+ stopVoice();voiceCurve=[];voicePeak=0;voiceAudio.removeAttribute('src');voiceAudio.load();
+ if(voiceURL){URL.revokeObjectURL(voiceURL);voiceURL=null;}
+ fullMesh=assets.fullMesh;headMesh=assets.headMesh;voiceDemo=assets.voiceDemo;
+ $('voiceFile').value='';$('palette').value='normal';auto=false;$('auto').setAttribute('aria-pressed',false);
+ yaw=.76;pitch=.08;blinkStart=-1e6;setExpression('neutral');bodyPreset('idle');
+ setView(true);setTool('stretch');setOpen(23);
+ $('voiceStatus').textContent='Modelo listo. Pulsa Hablar con voz demo.';
+};
 }
-document.getElementById('localFile').addEventListener('change',async e=>{
- const status=document.getElementById('loadStatus'),file=e.target.files[0];if(!file)return;
- try{if(file.size>2000000)throw Error('Archivo supera 2 MB');const assets=readV28Assets(await file.text());document.getElementById('engineUI').hidden=false;startEngine(assets);e.target.disabled=true;status.textContent='Modelo cargado localmente. Recarga la página para elegir otro archivo.';}catch(err){status.textContent='No se pudo abrir: '+err.message;}
+const status=document.getElementById('loadStatus'),fileInput=document.getElementById('localFile');
+const defaultButton=document.getElementById('restoreDefault');
+let changeTicket=0,replaceModel=null,defaultAssets=null;
+function activate(assets,label){
+ if(replaceModel)replaceModel(assets);
+ else {replaceModel=startEngine(assets);document.getElementById('engineUI').hidden=false;}
+ status.textContent=label;
+}
+async function loadDefault(){
+ const ticket=++changeTicket;
+ status.textContent='Cargando Totodile V2.8…';
+ defaultButton.disabled=true;
+ try{
+  if(!defaultAssets){
+   const res=await fetch('./totodile-default.json');
+   if(!res.ok)throw Error('HTTP '+res.status);
+   defaultAssets=validateV28Assets(await res.json());
+  }
+  if(ticket!==changeTicket)return;
+  activate(defaultAssets,'Totodile V2.8 predeterminado cargado. Puedes elegir una alternativa.');
+  fileInput.value='';
+ }catch(err){if(ticket===changeTicket)status.textContent='No se pudo cargar el modelo predeterminado: '+err.message+'. Puedes elegir un archivo local.';}
+ finally{if(ticket===changeTicket)defaultButton.disabled=false;}
+}
+fileInput.addEventListener('change',async e=>{
+ const file=e.target.files[0];if(!file)return;
+ const ticket=++changeTicket;defaultButton.disabled=false;
+ status.textContent='Validando '+file.name+'…';
+ try{
+  if(file.size>2000000)throw Error('Archivo supera 2 MB');
+  const contents=await file.text();
+  const assets=/\.json$/i.test(file.name)?validateV28Assets(JSON.parse(contents)):readV28Assets(contents);
+  if(ticket!==changeTicket)return;
+  activate(assets,'Alternativa local cargada: '+file.name+'. Puedes cambiarla o restaurar Totodile.');
+ }catch(err){if(ticket===changeTicket)status.textContent='No se pudo abrir: '+err.message+'. Se conserva el modelo anterior.';}
+ finally{if(ticket===changeTicket)fileInput.value='';}
 });
+defaultButton.addEventListener('click',loadDefault);
+loadDefault();
