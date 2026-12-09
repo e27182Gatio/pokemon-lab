@@ -96,4 +96,27 @@ try {
   await page.waitForFunction(()=>document.querySelector('#loadStatus').textContent.includes('predeterminado cargado'));
   if(errors.length)throw new Error(errors.join('\n'));
   console.log('Totodile V2.11: parpadeo, mirada, modos, importación y restauración OK.');
+  const v212=await page.goto('http://127.0.0.1:4173/pokemon-lab/pokemon-link-3d/v2-12/');
+  if(!v212?.ok())throw new Error('V2.12 HTTP '+v212?.status());
+  await page.locator('#engineUI').waitFor({state:'visible'});
+  await page.locator('#viseme').selectOption('L');
+  await page.waitForFunction(()=>window.rigDiagnostics?.mouth().viseme==='L'&&window.rigDiagnostics.mouth().shape[2]>.90);
+  await page.locator('#fullView').click();
+  await page.locator('#renderMode').selectOption('flat');
+  await page.locator('#viseme').selectOption('O');
+  await page.waitForFunction(()=>window.rigDiagnostics.mouth().viseme==='O'&&window.rigDiagnostics.mouth().shape[0]<-.60);
+  await page.locator('#renderMode').selectOption('smooth');
+  await page.locator('#demoVoice').click();
+  await page.waitForFunction(()=>window.rigDiagnostics.voice().frames>0);
+  // A click on demoVoice grants user activation; retry playback if the browser did not autoplay.
+  await page.locator('#voiceAudio').evaluate(a=>a.paused?a.play():undefined);
+  await page.waitForFunction(()=>window.rigDiagnostics.voice().mode==='voice'&&window.rigDiagnostics.voice().currentTime>.05);
+  await page.locator('#stopVoice').click();
+  await page.waitForFunction(()=>window.rigDiagnostics.voice().paused&&window.rigDiagnostics.voice().mode!=='voice');
+  await page.locator('#localFile').setInputFiles('public/pokemon-link-3d/v2-11/totodile-default.json');
+  await page.waitForFunction(()=>document.querySelector('#loadStatus').textContent.includes('Alternativa local cargada'));
+  await page.locator('#restoreDefault').click();
+  await page.waitForFunction(()=>document.querySelector('#loadStatus').textContent.includes('predeterminado cargado'));
+  if(errors.length)throw new Error(errors.join('\n'));
+  console.log('Totodile V2.12: visemas manuales, voz real, parada, importación y restauración OK.');
 } finally {await browser.close();}
