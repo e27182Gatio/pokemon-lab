@@ -39,8 +39,10 @@ try {
   if(await page.locator('#result').isVisible())throw new Error('Se permite descargar un resultado anterior a la edición.');
   if(errors.length)throw new Error(errors.join('\n'));
   console.log('Raichu móvil: origen, creación, descarga y cambios pendientes OK.');
-  await page.goto('http://127.0.0.1:4173/pokemon-lab/pokemon-link-3d/v2-9/');
-  await page.locator('#engineUI').waitFor({state:'visible'});
+  const v29=await page.goto('http://127.0.0.1:4173/pokemon-lab/pokemon-link-3d/v2-9/');
+  if(!v29?.ok())throw new Error('V2.9 HTTP '+v29?.status());
+  try { await page.locator('#engineUI').waitFor({state:'visible'}); }
+  catch(err){throw new Error('V2.9 no inició: '+await page.locator('#loadStatus').textContent()+'; '+errors.join('; '),{cause:err});}
   await page.waitForFunction(()=>window.rigDiagnostics?.render().triangles===1212);
   await page.locator('#fullView').click();
   await page.locator('#renderMode').selectOption('flat');
