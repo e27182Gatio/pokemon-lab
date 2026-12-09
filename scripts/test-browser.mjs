@@ -75,4 +75,25 @@ try {
   await page.waitForFunction(()=>document.querySelector('#loadStatus').textContent.includes('predeterminado cargado'));
   if(errors.length)throw new Error(errors.join('\n'));
   console.log('Totodile V2.10: geometría, modos, mandíbula, importación V2.9 y restauración OK.');
+  const v211=await page.goto('http://127.0.0.1:4173/pokemon-lab/pokemon-link-3d/v2-11/');
+  if(!v211?.ok())throw new Error('V2.11 HTTP '+v211?.status());
+  await page.locator('#engineUI').waitFor({state:'visible'});
+  await page.locator('#resetFace').click();
+  await page.locator('#blink').press('End');
+  await page.waitForFunction(()=>window.rigDiagnostics?.eyes().lid>.95);
+  await page.locator('#blink').press('Home');
+  await page.locator('#gaze').press('End');
+  await page.waitForFunction(()=>window.rigDiagnostics.eyes().gazeX>.90&&window.rigDiagnostics.eyes().lid<.05);
+  await page.locator('#fullView').click();
+  await page.locator('#renderMode').selectOption('flat');
+  await page.waitForFunction(()=>window.rigDiagnostics.render().mode==='flat'&&window.rigDiagnostics.render().triangles===2282);
+  await page.locator('#renderMode').selectOption('smooth');
+  await page.locator('#sleep').click();
+  await page.waitForFunction(()=>window.rigDiagnostics.eyes().lid>.95);
+  await page.locator('#localFile').setInputFiles('public/pokemon-link-3d/v2-10/totodile-default.json');
+  await page.waitForFunction(()=>document.querySelector('#loadStatus').textContent.includes('Alternativa local cargada'));
+  await page.locator('#restoreDefault').click();
+  await page.waitForFunction(()=>document.querySelector('#loadStatus').textContent.includes('predeterminado cargado'));
+  if(errors.length)throw new Error(errors.join('\n'));
+  console.log('Totodile V2.11: parpadeo, mirada, modos, importación y restauración OK.');
 } finally {await browser.close();}
