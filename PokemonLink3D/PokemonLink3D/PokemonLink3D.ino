@@ -9,14 +9,14 @@ constexpr size_t NV=sizeof(verts)/sizeof(verts[0]), NF=sizeof(faces)/sizeof(face
 struct Point {float x,y,z; int sx,sy;};
 struct Draw {float z; uint16_t i,color;};
 Point pt[NV]; Draw queue3d[NF];
-float yaw=.70f; bool talking=false, autoRotate=true, shiny=false, headOnly=false; unsigned long last=0; int fps=0;
+float yaw=.88f; bool talking=false, autoRotate=true, shiny=false, headOnly=false; unsigned long last=0; int fps=0;
 uint16_t rgb(int r,int g,int b){return screen.color565(r,g,b);}
 void renderHead(float a,float mouth,float blink,float bob){
  const float ca=cosf(a),sa=sinf(a),cp=.985f,sp=.17f;
  for(size_t i=0;i<NV;i++){
-  Vertex v=verts[i]; if(v.jaw){float a=mouth*.30f,dy=v.y-.48f,dz=v.z+.35f;v.y=.48f+dy*cosf(a)-dz*sinf(a);v.z=-.35f+dy*sinf(a)+dz*cosf(a);} if(v.blink)v.y=1.34f+(v.y-1.34f)*blink; v.y-=headOnly?.95f:.10f;
+  Vertex v=verts[i]; if(v.jaw){float a=mouth*.30f,dy=v.y-.48f,dz=v.z+.35f;v.y=.48f+dy*cosf(a)-dz*sinf(a);v.z=-.35f+dy*sinf(a)+dz*cosf(a);}  v.y-=headOnly?.95f:.10f;
   float x=v.x*ca+v.z*sa,z=-v.x*sa+v.z*ca,y=v.y*cp-z*sp; z=v.y*sp+z*cp;
-  float k=(headOnly?56.f:40.f)/(1.f-z*.085f); pt[i]={x,y,z,int(160+x*k),int(105-y*k+bob)};
+  float k=(headOnly?55.f:39.f)/(1.f-z*.085f); pt[i]={x,y,z,int(160+x*k),int(105-y*k+bob)};
  }
  size_t count=0;
  for(size_t i=0;i<NF;i++){
@@ -26,6 +26,7 @@ void renderHead(float a,float mouth,float blink,float bob){
   if(nz<=0)continue; float len=sqrtf(nx*nx+ny*ny+nz*nz);if(len<.00001f)continue;
   float light=.55f+.45f*fmaxf(0,(-.25f*nx+.55f*ny+.8f*nz)/len);
   int r=f.r,g=f.g,bcol=f.bcol;
+  if(blink<.28f&&verts[f.a].blink){if(verts[f.a].blink==2){r=16;g=19;bcol=29;}else{r=28;g=177;bcol=215;}}
   if(shiny && bcol>150 && g>130 && r<70){r=55;g=200;bcol=157;}
   if(shiny && r==236 && g==64 && bcol==71){r=62;g=100;bcol=225;}
   queue3d[count++]={(a.z+b.z+c.z)/3,(uint16_t)i,rgb(r*light,g*light,bcol*light)};
@@ -53,8 +54,8 @@ void setup(){
 }
 void loop(){
  while(Serial.available()){char c=Serial.read();if(c=='L'||c=='l'){autoRotate=false;yaw-=.20f;}if(c=='R'||c=='r'){autoRotate=false;yaw+=.20f;}if(c=='T'||c=='t')talking=!talking;if(c=='S'||c=='s')shiny=!shiny;if(c=='A'||c=='a')autoRotate=!autoRotate;if(c=='H'||c=='h')headOnly=!headOnly;}
- unsigned long now=millis();if(now-last<33)return; if(last)fps=1000/(now-last);last=now;float t=now/1000.f;if(autoRotate)yaw=.70f+sinf(t*.7f)*.45f;
+ unsigned long now=millis();if(now-last<33)return; if(last)fps=1000/(now-last);last=now;float t=now/1000.f;if(autoRotate)yaw=.88f+sinf(t*.7f)*.55f;
  float phase=fmodf(t,4.1f),blink=phase>3.9f?fmaxf(.04f,fabsf(phase-4.f)*10.f):1.f;
- screen.fillSprite(rgb(15,13,43));screen.fillEllipse(160,headOnly?166:176,headOnly?39:30,5,rgb(50,34,99));
+ screen.fillSprite(rgb(15,13,43));screen.fillEllipse(160,headOnly?166:174,headOnly?39:30,5,rgb(50,34,99));
  renderHead(yaw,talking?.4f+.35f*sinf(t*15.f):.12f,blink,sinf(t*2.f)*1.5f);drawUI();screen.pushSprite(0,0);
 }

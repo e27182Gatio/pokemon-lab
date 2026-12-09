@@ -1,7 +1,7 @@
-# Pokémon Link 3D V2.2 — Totodile low-poly
+# Pokémon Link 3D V2.3 — Totodile facetas
 
 ## Vista previa
-Abre preview.html en un navegador. Funciona offline. Arrastra el rostro, cambia shiny o activa la animación de voz. El modelo geométrico es de elaboración propia, estilizado, inspirado en Totodile; 859 vértices y 1514 triángulos (860 en la vista cabeza). El render usa rotación, proyección perspectiva, descarte de caras y ordenamiento por profundidad (no z-buffer; puede presentar artefactos de oclusión). No hay texturas ni IA.
+Abre preview.html en un navegador. Funciona offline. Arrastra el rostro, cambia shiny o activa la animación de voz. El modelo geométrico es de elaboración propia, estilizado, inspirado en Totodile; 1349 vértices y 2107 triángulos (1460 en la vista cabeza). El render usa rotación, proyección perspectiva, descarte de caras y ordenamiento por profundidad (no z-buffer; puede presentar artefactos de oclusión). No hay texturas ni IA.
 
 ## Arduino
 1. Instala Arduino IDE 2 y el paquete esp32 de Espressif Systems, y la biblioteca TFT_eSPI de Bodmer.
@@ -18,3 +18,6 @@ La misma demo se publica desde `public/pokemon-link-3d/index.html`: https://e271
 
 ## V2.2 — revisión visual
 Modelo geométrico propio inspirado en la referencia: cuerpo entero, hocico angular alargado, ojos rojos y blancos, mandíbula articulada, dientes, crestas rojas, pecho rojo, patas y cola. Sin aro ni geometría de llavero. El modo cabeza conserva la animación flotante. Paleta normal y shiny de la versión anterior. Geometría generada con `generate-mesh.mjs`; no incorpora el archivo de una figura externa. El modo web permite alternar vista con un botón; en Arduino se usa H por serial. No se ha medido rendimiento ni compilado el firmware en hardware real.
+
+## V2.3 — Esculpido de referencia
+Hocico ancho de sección angular, ojos pintados sobre las propias facetas (no esferas externas), párpado integrado por material, boca y dientes independientes, cuello y tronco continuo, parche rojo integrado, extremidades compactas y cola alargada. Sin aro. Conserva la paleta V2.2 y las dos vistas. El rostro se reconstruye manualmente; una sola vista de referencia no determina la geometría exacta. El firmware mantiene el pintor por profundidad y requiere pruebas físicas.
