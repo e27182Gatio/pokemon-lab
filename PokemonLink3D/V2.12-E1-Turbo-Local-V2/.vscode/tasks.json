@@ -26,6 +26,57 @@
         "cwd": "${workspaceFolder}"
       },
       "problemMatcher": []
+    },
+    {
+      "label": "Pokemon Link 3D: Actualizar firmware V2",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "scripts/update_firmware.py",
+        "update"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Pokemon Link 3D: Restaurar firmware anterior",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "scripts/update_firmware.py",
+        "restore"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Pokemon Link 3D: Estado del firmware",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "scripts/update_firmware.py",
+        "status"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
     }
   ]
 }

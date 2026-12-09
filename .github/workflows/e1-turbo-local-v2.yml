@@ -21,6 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: python3 -m unittest discover -s PokemonLink3D/V2.12-E1-Turbo-Local-V2/tests -v
       - run: node --test tests/pokemon-link-3d-local-v2.test.mjs
       - run: python -m pip install platformio==6.1.18
       - run: pio run -e n16r8
@@ -32,3 +33,4 @@ jobs:
           name: turbo-local-v2-wokwi
           path: PokemonLink3D/V2.12-E1-Turbo-Local-V2/dist-wokwi/
           if-no-files-found: error
+          include-hidden-files: true
