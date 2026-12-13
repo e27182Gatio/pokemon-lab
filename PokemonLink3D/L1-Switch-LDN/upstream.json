@@ -1,0 +1,9 @@
+{
+  "upstream": "https://github.com/Decryptu/pokeldn.git",
+  "revision": "bf735dc6f36d26df7feef15f3f91be44eea8df4f",
+  "license": "AGPL-3.0",
+  "target": "esp32s3",
+  "radio_firmware": "pokeldn-radio-s3.bin",
+  "game": "FRLG",
+  "host": "Mac provisional; Linux ARM64 Raspberry Pi future"
+}

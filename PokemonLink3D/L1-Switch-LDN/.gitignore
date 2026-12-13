@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+*.keys
+*.pk3
+*.sav
+*.bin
+*.elf
+*.log
