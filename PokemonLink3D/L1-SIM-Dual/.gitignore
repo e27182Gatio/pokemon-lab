@@ -1,0 +1,5 @@
+.pio/
+dist-wokwi/
+.venv/
+__pycache__/
+*.pk3

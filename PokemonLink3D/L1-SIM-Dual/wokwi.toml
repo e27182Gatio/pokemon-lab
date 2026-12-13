@@ -1,0 +1,14 @@
+[wokwi]
+version = 1
+
+[[mcu]]
+part = "link"
+firmware = ".pio/build/link/firmware.merged.bin"
+elf = ".pio/build/link/firmware.elf"
+rfc2217ServerPort = 4000
+
+[[mcu]]
+part = "cyd"
+firmware = ".pio/build/cyd/firmware.merged.bin"
+elf = ".pio/build/cyd/firmware.elf"
+rfc2217ServerPort = 4001
