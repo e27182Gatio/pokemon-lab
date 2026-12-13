@@ -30,9 +30,8 @@ static inline const char* decode(const uint8_t*p,size_t n,Pokemon &v){
  const char* order=ORDER[a.pid%24];const uint8_t *g=nullptr,*at=nullptr,*e=nullptr,*m=nullptr;
  for(int i=0;i<4;i++){const uint8_t*q=raw+i*12;switch(order[i]){case 'G':g=q;break;case 'A':at=q;break;case 'E':e=q;break;case 'M':m=q;break;}}
  a.species=u16(g);if(a.species>=1&&a.species<=251)a.dex=a.species;
- else if(a.species>=277&&a.species<=411)a.dex=a.species-25; // internal Hoenn order differs from national order; do not label as National Dex below
+ else if(a.species>=277&&a.species<=411)a.dex=0; // internal Hoenn indices are not national IDs
  else return "SPECIES";
- if(a.species>=277)a.dex=0; // avoid incorrect mapping of Hoenn indices
  a.item=u16(g+2);a.xp=u32(g+4);a.nature=a.pid%25;
  for(int i=0;i<4;i++)a.moves[i]=u16(at+i*2);
  uint32_t ivs=u32(m+4);for(int i=0;i<6;i++){a.ev[i]=e[i];a.iv[i]=(ivs>>(5*i))&31;}

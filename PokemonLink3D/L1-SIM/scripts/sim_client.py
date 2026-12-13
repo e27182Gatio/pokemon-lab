@@ -65,7 +65,7 @@ def frame(pk, wrong_crc=False):
 def open_serial(port):
     import serial
     return serial.serial_for_url(f"rfc2217://127.0.0.1:{port}", baudrate=115200,
-                                 timeout=0.25, write_timeout=5)
+                                 timeout=0.25)
 
 def wait_reply(ser, prefix, timeout=60):
     end = time.monotonic() + timeout
@@ -84,8 +84,10 @@ def wait_reply(ser, prefix, timeout=60):
             if line.startswith(("OK ", "ERR ")):
                 # A stale timeout may be queued before reconnect. Only tolerate it
                 # while waiting for the new handshake or a status query.
-                if line in ("ERR LINE_TIMEOUT", "ERR LINK_TIMEOUT") and prefix in ("OK HELLO", "OK STATUS"):
+                if line in ("ERR LINE_TIMEOUT", "ERR LINK_TIMEOUT") and prefix in ("OK HELLO", "OK STATUS", "OK END"):
                     continue
+                if prefix == "OK END" and line.startswith("ERR "):
+                    continue  # flush a truncated prior frame before END
                 raise RuntimeError("Unexpected reply: " + line)
         elif len(pending) < 4096:
             pending.extend(part)
@@ -153,6 +155,7 @@ def main():
             elif args.command == "status":
                 # STATUS may be queried without opening a new session.
                 ser.reset_input_buffer()
+                ser.write(b"\n")  # clear discard mode after an interrupted frame
                 query(ser)
             else:
                 hello(ser)

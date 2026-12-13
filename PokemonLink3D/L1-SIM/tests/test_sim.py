@@ -3,6 +3,7 @@ import pathlib
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch, Mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("sim_client", ROOT / "scripts/sim_client.py")
@@ -20,6 +21,11 @@ class TestProtocol(unittest.TestCase):
             exe = d/"test"
             subprocess.run(["g++","-std=c++17","-O2","-fsanitize=undefined","-fno-sanitize-recover=undefined","-I",str(ROOT/"include"),str(ROOT/"tests/native.cpp"),"-o",str(exe)],check=True)
             subprocess.run([str(exe),str(d)],check=True)
+    def test_rfc2217_options(self):
+        fake = Mock()
+        with patch.dict("sys.modules", {"serial": fake}):
+            sim.open_serial(4000)
+        fake.serial_for_url.assert_called_once_with("rfc2217://127.0.0.1:4000", baudrate=115200, timeout=0.25)
     def test_crc_and_species(self):
         self.assertEqual(sim.crc(b"123456789"),0xcbf43926)
         for species in sim.SPECIES:
