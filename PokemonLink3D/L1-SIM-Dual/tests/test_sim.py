@@ -21,6 +21,14 @@ class TestProtocol(unittest.TestCase):
             exe = d/"test"
             subprocess.run(["g++","-std=c++17","-O2","-fsanitize=undefined","-fno-sanitize-recover=undefined","-I",str(ROOT/"include"),str(ROOT/"tests/native.cpp"),"-o",str(exe)],check=True)
             subprocess.run([str(exe),str(d)],check=True)
+    def test_dual_uart(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            pk = d/"sample.pk3"
+            pk.write_bytes(sim.make_pk3("charizard", True, 100, 11))
+            exe = d/"dual"
+            subprocess.run(["g++","-std=c++17","-O2","-fsanitize=undefined","-fno-sanitize-recover=undefined","-I",str(ROOT/"include"),str(ROOT/"tests/dual.cpp"),"-o",str(exe)],check=True)
+            subprocess.run([str(exe),str(pk)],check=True)
     def test_rfc2217_options(self):
         fake = Mock()
         with patch.dict("sys.modules", {"serial": fake}):
