@@ -25,7 +25,8 @@ def sprite(path):
     canvas=Image.new("RGBA",(32,32));canvas.paste(im,((32-im.width)//2,(32-im.height)//2))
     # reserve palette index zero for transparent pixels.
     rgb=canvas.convert("RGB").quantize(colors=15,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE)
-    pal=rgb.getpalette()
+    pal=rgb.getpalette() or []
+    pal=(pal+[0]*45)[:45]
     colors=[0]+[rgb565(pal[i*3:i*3+3]) for i in range(15)]
     indices=[(v+1 if a>=128 else 0) for v,a in zip(rgb.getdata(),canvas.getchannel("A").getdata())]
     packed=[indices[i]*16+indices[i+1] for i in range(0,1024,2)]
