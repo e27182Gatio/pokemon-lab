@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "author": "Pokemon Link Dual",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-s3-devkitc-1",
+      "id": "link",
+      "top": 0,
+      "left": 0,
+      "attrs": {
+        "flashSize": "16",
+        "psramSize": "8",
+        "psramType": "octal",
+        "cpuFrequency": "32"
+      }
+    },
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "cyd",
+      "top": 0,
+      "left": 300,
+      "attrs": {
+        "flashSize": "4",
+        "cpuFrequency": "32"
+      }
+    },
+    {
+      "type": "board-ili9341-cap-touch",
+      "id": "tft",
+      "top": -30,
+      "left": 570,
+      "rotate": 90,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    [
+      "link:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "link:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "link:17",
+      "cyd:D35",
+      "green",
+      []
+    ],
+    [
+      "link:18",
+      "cyd:D22",
+      "blue",
+      []
+    ],
+    [
+      "link:GND.1",
+      "cyd:GND.1",
+      "black",
+      []
+    ],
+    [
+      "cyd:3V3",
+      "tft:VCC",
+      "red",
+      []
+    ],
+    [
+      "cyd:GND.1",
+      "tft:GND",
+      "black",
+      []
+    ],
+    [
+      "cyd:D15",
+      "tft:CS",
+      "green",
+      []
+    ],
+    [
+      "cyd:D2",
+      "tft:D/C",
+      "orange",
+      []
+    ],
+    [
+      "cyd:D13",
+      "tft:MOSI",
+      "blue",
+      []
+    ],
+    [
+      "cyd:D14",
+      "tft:SCK",
+      "purple",
+      []
+    ],
+    [
+      "cyd:D32",
+      "tft:SDA",
+      "green",
+      []
+    ],
+    [
+      "cyd:D33",
+      "tft:SCL",
+      "blue",
+      []
+    ]
+  ],
+  "dependencies": {}
+}
