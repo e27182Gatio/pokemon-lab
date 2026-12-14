@@ -131,9 +131,26 @@ def suite(ser):
     command(ser, frame(pk), "ERR NO_SESSION")
     print("SUITE PASS: valid, duplicate, checksum, CRC, size, preservation, shiny 80 B, closed session")
 
+def persistence(ser):
+    """Check current stored record, restart only S3, and compare the full INFO line."""
+    ser.reset_input_buffer()
+    ser.write(b"\nEND\n")
+    wait_reply(ser, "OK END")
+    before = query(ser)
+    if before == "EMPTY":
+        raise RuntimeError("Send a test Pokemon before running persistence")
+    command(ser, "REBOOT", "OK REBOOT")
+    boot = wait_reply(ser, "L1-SIM DUAL LINK READY", timeout=90)
+    if "restored=1" not in boot or "NVS=OK" not in boot or "FIX2" not in boot:
+        raise RuntimeError("Restore not confirmed: " + boot)
+    after = query(ser)
+    if before != after:
+        raise RuntimeError(f"Stored record changed: {before!r} -> {after!r}")
+    print("NVS PERSISTENCE PASS: reboot, restored=1, identical INFO and CRC")
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("command", choices=("send", "generate", "suite", "status", "disconnect"))
+    p.add_argument("command", choices=("send", "generate", "suite", "status", "disconnect", "persistence"))
     p.add_argument("--species", choices=SPECIES, default="totodile")
     p.add_argument("--shiny", action="store_true")
     p.add_argument("--size", type=int, choices=(80, 100), default=100)
@@ -152,6 +169,8 @@ def main():
         with open_serial(args.port) as ser:
             if args.command == "suite":
                 suite(ser)
+            elif args.command == "persistence":
+                persistence(ser)
             elif args.command == "status":
                 # STATUS may be queried without opening a new session.
                 ser.reset_input_buffer()
