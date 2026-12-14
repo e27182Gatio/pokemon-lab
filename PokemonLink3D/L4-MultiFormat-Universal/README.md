@@ -9,3 +9,5 @@ ESP32-S3/CYD mantienen protocolo PK3 L2. L4 trabaja en Mac; la importación desd
 Sprites base normales y shiny de PokéAPI/sprites d7b009d97244ac1454f6ef44ed808ad5b9f8edab, hasta 1025 cuando estén disponibles; no representa formas alternativas. Si no hay imagen, se muestra explícitamente. Copyright arte y marcas de sus titulares, sin licencia comercial concedida.
 ## Código y licencia
 Solo el nuevo adaptador L4 que enlaza PKHeX.Core se distribuye bajo GPL-3.0-or-later, sin garantía, con copia de la licencia upstream. No se cambia licencia ni archivos de los módulos anteriores. Fuente correspondiente en este directorio y checkout exacto de https://github.com/kwsch/PKHeX/tree/95a9d43196354e62679eab04b0ae37ea67dfb9be . CI adjunta el código fuente upstream y L4, incluyendo scripts, en artifact separado de la misma ejecución. Para reconstruir, clona PKHeX a upstream/PKHeX (al lado de este directorio dentro de PokemonLink3D), checkout revisión fijada, dotnet build -c Release y ejecutar --self-test. 
+
+CI ejecuta también una prueba HTTP del servidor con un PK3 shiny generado por L2; no requiere Wokwi y no confirma conexión con Nintendo Switch.
