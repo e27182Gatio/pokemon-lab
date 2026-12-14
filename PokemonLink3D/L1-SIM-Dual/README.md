@@ -30,3 +30,6 @@ OFF/ON suprimen/restauran respuestas en el S3 (simulación de pérdida, no corta
 ## Verificación
 Pruebas host del mismo decoder/protocolo C++ (UBSan): 96 PK3, 24 órdenes, errores y persistencia simulada, CRC UART, secuencia, timeout, recuperación y límites. CI compila y verifica ambos BIN/ELF. Esto no sustituye ejecutar Wokwi local, ni confirma una transferencia inalámbrica real. Los PK3 sintéticos no son verificados para legalidad de juego.
 Referencia: https://docs.wokwi.com/vscode/project-config (Multiple boards). 
+
+## FIX1 — estabilidad de la pantalla
+Corrige el timeout falso causado por reutilizar el timestamp previo a recibir UART. Se refresca el reloj tras la recepción y se protege el cálculo modular frente a muestras anteriores. Actualización por regiones, aviso de detalles sin PK3 y contadores TX/RX/ERR. El táctil se rearma después de 80 ms virtuales de liberación continua. No cambia diagram.json, UART ni formato PK3. Validar con el ZIP de este commit: CYD READY | FIX1, UART OK sostenido, DETALLES vacío visible y un toque por pulsación. Pruebas host no sustituyen Wokwi.

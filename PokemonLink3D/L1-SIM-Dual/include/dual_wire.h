@@ -43,12 +43,27 @@ static inline bool parse(const char*s,uint32_t expected,Snapshot &out){
  a.len=plen/2;if(!unhex(p,a.len,a.pk)||decode(a.pk,a.len,a.pokemon))return false;
  a.has=true;out=a;return true;
 }
+// Unsigned difference handles millis rollover; reject a stale timestamp
+// (negative signed modular delta) rather than declaring an instant timeout.
+static inline bool elapsed(uint32_t now,uint32_t then,uint32_t interval){
+ uint32_t delta=now-then;return delta<0x80000000u&&delta>=interval;
+}
+struct TouchLatch {
+ bool held=false,releasing=false;uint32_t releasedAt=0;
+ bool update(bool down,uint32_t now){
+  if(down){releasing=false;if(held)return false;held=true;return true;}
+  if(!held)return false;
+  if(!releasing){releasing=true;releasedAt=now;}
+  else if(elapsed(now,releasedAt,80)){held=false;releasing=false;}
+  return false;
+ }
+};
 struct DisplayLink {
  Snapshot snap{};bool online=false,pending=false;uint32_t seq=0,sent=0,last=0;
  explicit DisplayLink(uint32_t seed=0):seq(seed){}
- bool due(uint32_t now)const{return !pending||uint32_t(now-sent)>=700;}
+ bool due(uint32_t now)const{return !pending||elapsed(now,sent,700);}
  uint32_t poll(uint32_t now){pending=true;sent=now;return ++seq;}
  bool accept(const char*s,uint32_t now){Snapshot a;if(!pending||!parse(s,seq,a))return false;snap=a;online=true;pending=false;last=now;return true;}
- bool tick(uint32_t now){if(online&&uint32_t(now-last)>=3000){online=false;return true;}return false;}
+ bool tick(uint32_t now){if(online&&elapsed(now,last,3000)){online=false;return true;}return false;}
 };
 }

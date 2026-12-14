@@ -13,7 +13,9 @@ static Adafruit_ILI9341 tft(&lcdSPI,2,15,-1);
 static HardwareSerial radio(2);
 static DisplayLink panelLink;
 static Line incoming,debugLine;
-static bool detail=false,pressed=false,forcePoll=true,dirty=true,touchOK=false;
+static bool detail=false,forcePoll=true,bodyDirty=true,statusDirty=true,buttonsDirty=true,touchOK=false;
+static TouchLatch touchLatch;
+static uint32_t polls=0;
 static uint32_t lastPoll=0,accepted=0,rejected=0,lastDraw=0;
 static constexpr uint16_t BG=0x10a4,FG=0xffff,GREEN=0x47e8,BLUE=0x5dff,GRAY=0x9cf3,YELLOW=0xffe0;
 static void text(int x,int y,uint16_t c,int size,const char*s){tft.setCursor(x,y);tft.setTextColor(c);tft.setTextSize(size);tft.print(s);}
@@ -27,10 +29,9 @@ static void icon(const Pokemon &p){
 }
 
 static void button(int x,const char*s){tft.fillRoundRect(x,210,150,28,5,0x3470);text(x+12,220,FG,1,s);}
-static void render(){
- tft.fillScreen(BG);tft.fillRect(0,0,320,28,0x1c6a);text(8,7,FG,2,"POKEMON LINK DUAL");
+static void renderBody(){
+ tft.fillRect(0,48,320,130,BG);
  const auto&s=panelLink.snap;
- text(8,34,panelLink.online?GREEN:YELLOW,1,!panelLink.online?"UART SIN ENLACE - DATOS ANTIGUOS":s.active?"UART OK | SESION SIM ACTIVA":"UART OK | SIN SESION SIM");
  if(s.has){
   const Pokemon&p=s.pokemon;char b[72];
   if(!detail){icon(p);text(110,53,FG,2,speciesName(p.species));snprintf(b,sizeof b,"ID %u  %s",p.species,p.shiny?"SHINY":"NORMAL");text(110,75,p.shiny?YELLOW:GREEN,2,b);
@@ -45,10 +46,23 @@ static void render(){
    snprintf(b,sizeof b,"%u %u %u %u %u %u",p.ev[0],p.ev[1],p.ev[2],p.ev[3],p.ev[4],p.ev[5]);text(10,132,FG,2,b);
    snprintf(b,sizeof b,"Mov: %u %u %u %u | Nat: %u",p.moves[0],p.moves[1],p.moves[2],p.moves[3],p.nature);text(10,160,FG,1,b);
   }
- }else{text(15,72,FG,2,"ESPERANDO PK3");text(15,104,GRAY,1,"El ESP32-S3 recibe desde el Mac.");}
- text(8,183,panelLink.online?GREEN:YELLOW,1,panelLink.online?s.event:"OFFLINE / REINTENTO AUTOMATICO");
- text(8,195,GRAY,1,touchOK?"TOUCH SIM FT6206":"TOUCH NO DETECTADO");
- button(5,"ACTUALIZAR");button(165,detail?"FICHA":"DETALLES");
+ }else if(detail){text(15,60,FG,2,"DETALLES PK3");text(15,96,YELLOW,1,"Aun no hay Pokemon recibido.");text(15,115,GRAY,1,"Envia un PK3 desde el Mac.");}
+ else{text(15,72,FG,2,"ESPERANDO PK3");text(15,104,GRAY,1,"El ESP32-S3 recibe desde el Mac.");}
+}
+static void renderStatus(){
+ const auto&s=panelLink.snap;
+ tft.fillRect(0,28,320,20,BG);
+ text(8,34,panelLink.online?GREEN:YELLOW,1,!panelLink.online?(s.has?"UART SIN ENLACE - DATOS ANTIGUOS":"UART SIN ENLACE - SIN PK3"):s.active?"UART OK | SESION SIM ACTIVA":"UART OK | SIN SESION SIM");
+ tft.fillRect(0,178,320,30,BG);
+ text(8,181,panelLink.online?GREEN:YELLOW,1,panelLink.online?s.event:"OFFLINE / REINTENTO AUTOMATICO");
+ char b[64];snprintf(b,sizeof b,"TX:%lu RX:%lu ERR:%lu T:%s",(unsigned long)polls,(unsigned long)accepted,(unsigned long)rejected,touchOK?"OK":"NO");
+ text(8,195,GRAY,1,b);
+}
+static void renderButtons(){button(5,"ACTUALIZAR");button(165,detail?"FICHA":"DETALLES");}
+static void renderChanges(){
+ if(bodyDirty){renderBody();bodyDirty=false;}
+ if(statusDirty){renderStatus();statusDirty=false;}
+ if(buttonsDirty){renderButtons();buttonsDirty=false;}
 }
 // FT6206 register 0x02: count and first X/Y coordinates.
 static bool readTouch(int &x,int &y){
@@ -61,7 +75,11 @@ static bool readTouch(int &x,int &y){
  // Landscape rotation 1; Wokwi FT6206 native portrait coordinates.
  x=ry;y=239-rx;return x>=0&&x<320&&y>=0&&y<240;
 }
-static void action(bool details){if(details)detail=!detail;else forcePoll=true;dirty=true;Serial.printf("UI %s\n",details?"DETAIL":"REFRESH");}
+static void action(bool details){
+ if(details){detail=!detail;bodyDirty=true;buttonsDirty=true;}
+ else{forcePoll=true;statusDirty=true;}
+ Serial.printf("UI %s\n",details?"DETAIL":"REFRESH");
+}
 static void status(){
  Serial.printf("UI STATUS online=%d has=%d species=%u shiny=%d crc=%08lX detail=%d accepted=%lu rejected=%lu touch=%d\n",panelLink.online,panelLink.snap.has,panelLink.snap.pokemon.species,panelLink.snap.pokemon.shiny,(unsigned long)(panelLink.snap.has?crc32(panelLink.snap.pk,panelLink.snap.len):0),detail,(unsigned long)accepted,(unsigned long)rejected,touchOK);
 }
@@ -70,26 +88,36 @@ void setup(){
  panelLink.seq=esp_random();
  lcdSPI.begin(14,12,13,15);tft.begin();tft.setRotation(1);tft.setTextWrap(false);
  Wire.begin(32,33);Wire.setTimeOut(20);Wire.beginTransmission(0x38);touchOK=Wire.endTransmission()==0;
- render();Serial.println("L1-SIM DUAL CYD READY");status();
+ tft.fillScreen(BG);tft.fillRect(0,0,320,28,0x1c6a);text(8,7,FG,2,"POKEMON LINK DUAL");
+ renderChanges();Serial.println("L1-SIM DUAL CYD READY | FIX1");status();
 }
 void loop(){
  uint32_t now=millis();incoming.tick(now);debugLine.tick(now);
  while(radio.available()){
   const char*s=incoming.feed(uint8_t(radio.read()),millis());
   if(s){Snapshot prior=panelLink.snap;bool was=panelLink.online;
-   if(panelLink.accept(s,millis())){accepted++;if(!was||prior.has!=panelLink.snap.has||prior.active!=panelLink.snap.active||prior.len!=panelLink.snap.len||strcmp(prior.event,panelLink.snap.event)||memcmp(prior.pk,panelLink.snap.pk,panelLink.snap.len)){dirty=true;status();}}
-   else{rejected++;Serial.println("UI ERR FRAME");}
+   if(panelLink.accept(s,millis())){
+    accepted++;statusDirty=true;
+    const auto& cur=panelLink.snap;
+    bool changed=prior.has!=cur.has||prior.len!=cur.len||memcmp(prior.pk,cur.pk,cur.len)!=0;
+    if(changed)bodyDirty=true;
+    if(!was||changed||prior.active!=cur.active||strcmp(prior.event,cur.event))status();
+   }else{rejected++;statusDirty=true;Serial.println("UI ERR FRAME");}
   }
  }
- if(panelLink.tick(now)){dirty=true;status();}
+ // Read the clock AFTER UART acceptance; last may be newer than loop entry.
+ now=millis();
+ if(panelLink.tick(now)){statusDirty=true;status();}
  if(forcePoll||((uint32_t(now-lastPoll)>=700)&&panelLink.due(now))){
-  char q[11];query(q,panelLink.poll(now));radio.println(q);lastPoll=now;forcePoll=false;
+  char q[11];query(q,panelLink.poll(now));radio.println(q);lastPoll=now;forcePoll=false;polls++;statusDirty=true;
  }
- int x,y;bool down=readTouch(x,y);if(down&&!pressed){Serial.printf("UI TOUCH x=%d y=%d\n",x,y);if(y>=210)action(x>=160);}pressed=down;
+ int x=0,y=0;bool down=readTouch(x,y);
+ if(touchLatch.update(down,millis())){Serial.printf("UI TOUCH x=%d y=%d\n",x,y);if(y>=210)action(x>=160);}
  while(Serial.available()){
   if(const char*s=debugLine.feed(uint8_t(Serial.read()),millis())){
    if(!strcmp(s,"STATUS"))status();else if(!strcmp(s,"REFRESH"))action(false);else if(!strcmp(s,"DETAIL"))action(true);
   }
  }
- if(dirty&&uint32_t(now-lastDraw)>=100){render();lastDraw=millis();dirty=false;}delay(10);
+ now=millis();
+ if((bodyDirty||statusDirty||buttonsDirty)&&elapsed(now,lastDraw,100)){renderChanges();lastDraw=millis();}delay(10);
 }
