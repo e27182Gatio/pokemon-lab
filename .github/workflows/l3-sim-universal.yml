@@ -1,0 +1,45 @@
+name: L3-SIM Universal Mac package
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'PokemonLink3D/L3-SIM-Universal/**'
+      - '.github/workflows/l3-sim-universal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: PokemonLink3D/L3-SIM-Universal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build offline catalog
+        run: |
+          git init /tmp/pokesprites
+          git -C /tmp/pokesprites remote add origin https://github.com/PokeAPI/sprites.git
+          git -C /tmp/pokesprites sparse-checkout init --cone
+          git -C /tmp/pokesprites sparse-checkout set sprites/pokemon/versions/generation-iii/firered-leafgreen
+          git -C /tmp/pokesprites fetch --depth=1 --filter=blob:none origin d7b009d97244ac1454f6ef44ed808ad5b9f8edab
+          git -C /tmp/pokesprites checkout --detach FETCH_HEAD
+          python scripts/build_catalog.py /tmp/pokesprites/sprites/pokemon/versions/generation-iii/firered-leafgreen
+      - run: python -m unittest discover -s tests -v
+      - run: node --check web/app.js
+      - name: Package local companion
+        run: |
+          mkdir dist
+          cp server.py pk3.py catalog.json requirements.txt README.md dist/
+          cp -r web dist/
+          (cd dist && find . -type f | sort | xargs sha256sum > /tmp/l3-checksums)
+          cp /tmp/l3-checksums dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: l3-sim-universal-mac
+          path: PokemonLink3D/L3-SIM-Universal/dist/
+          if-no-files-found: error
