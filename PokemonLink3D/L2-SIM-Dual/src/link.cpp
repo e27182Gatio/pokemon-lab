@@ -55,6 +55,11 @@ static void handlePanel(const char*s){
  if(!enabled)return;
  uint32_t seq;char msg[LINE_CAP];
  if(request(s,seq)){if(!catalog(box.state,seq,msg,sizeof msg))return;}
+ else if(strlen(s)==10&&s[0]=='H'&&s[1]==' '&&hex32(s+2,seq)){
+  int n=snprintf(msg,sizeof msg,"H %08lX %08lX ",(unsigned long)seq,(unsigned long)box.state.revision);
+  int kmax=min(int(box.state.count),5);for(int k=0;k<kmax;k++){auto&e=box.state.events[(box.state.head+HISTORY-1-k)%HISTORY];n+=snprintf(msg+n,sizeof msg-n,"%08lX%02X%04X%1X%08lX",(unsigned long)e.serial,e.slot+1,e.species,e.kind,(unsigned long)e.crc);}
+  if(!kmax)strcat(msg,"-");if(!seal(msg,sizeof msg))return;
+ }
  else if(strlen(s)==13&&s[0]=='G'&&s[1]==' '&&s[10]==' '&&hex32(s+2,seq)){
   int i;if(!slotArg(s+11,i))return;auto&r=box.state.slots[i];char data[201];if(r.len)tohex(r.pk,r.len,data);else strcpy(data,"-");
   snprintf(msg,sizeof msg,"R %08lX %02d %08lX %s",(unsigned long)seq,i+1,(unsigned long)box.state.revision,data);if(!seal(msg,sizeof msg))return;
