@@ -1,0 +1,71 @@
+name: L4 MultiFormat Universal Mac
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'PokemonLink3D/L4-MultiFormat-Universal/**'
+      - '.github/workflows/l4-multiformat.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: PokemonLink3D/L4-MultiFormat-Universal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Checkout exact PKHeX source
+        run: |
+          mkdir -p ../upstream
+          git init ../upstream/PKHeX
+          git -C ../upstream/PKHeX remote add origin https://github.com/kwsch/PKHeX.git
+          git -C ../upstream/PKHeX fetch --depth=1 origin 95a9d43196354e62679eab04b0ae37ea67dfb9be
+          git -C ../upstream/PKHeX checkout --detach FETCH_HEAD
+          cp ../upstream/PKHeX/LICENSE LICENSE-PKHeX.txt
+      - name: Native format tests
+        run: dotnet run -c Release -- --self-test
+      - name: Modern sprite catalog
+        run: |
+          git init /tmp/pokesprites
+          git -C /tmp/pokesprites remote add origin https://github.com/PokeAPI/sprites.git
+          git -C /tmp/pokesprites sparse-checkout init --cone
+          git -C /tmp/pokesprites sparse-checkout set sprites/pokemon
+          git -C /tmp/pokesprites fetch --depth=1 --filter=blob:none origin d7b009d97244ac1454f6ef44ed808ad5b9f8edab
+          git -C /tmp/pokesprites checkout --detach FETCH_HEAD
+          python3 scripts/sprites.py /tmp/pokesprites/sprites/pokemon
+      - run: node --check wwwroot/app.js
+      - name: Publish Mac builds
+        run: |
+          for rid in osx-arm64 osx-x64; do
+            dotnet publish -c Release -r "$rid" --self-contained true -o "/tmp/l4-$rid"
+            cp README.md LICENSE-PKHeX.txt start.sh "/tmp/l4-$rid/"
+            (cd "/tmp/l4-$rid" && find . -type f | sort | xargs sha256sum > "/tmp/check-$rid")
+            cp "/tmp/check-$rid" "/tmp/l4-$rid/SHA256SUMS.txt"
+          done
+      - name: Corresponding source
+        run: |
+          mkdir /tmp/l4-source
+          git -C ../upstream/PKHeX archive --format=tar.gz --output=/tmp/l4-source/PKHeX-pinned.tar.gz HEAD
+          git archive --format=tar.gz --output=/tmp/l4-source/L4-source.tar.gz HEAD PokemonLink3D/L4-MultiFormat-Universal .github/workflows/l4-multiformat.yml
+          cp README.md LICENSE-PKHeX.txt /tmp/l4-source/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: l4-multiformat-osx-arm64
+          path: /tmp/l4-osx-arm64/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: l4-multiformat-osx-x64
+          path: /tmp/l4-osx-x64/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: l4-corresponding-source
+          path: /tmp/l4-source/
+          if-no-files-found: error

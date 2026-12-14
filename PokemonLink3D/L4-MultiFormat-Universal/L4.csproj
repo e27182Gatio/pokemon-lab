@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><LangVersion>14</LangVersion><AssemblyName>PokemonLink.L4</AssemblyName><PublishTrimmed>false</PublishTrimmed></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../upstream/PKHeX/PKHeX.Core/PKHeX.Core.csproj" /></ItemGroup>
+</Project>
