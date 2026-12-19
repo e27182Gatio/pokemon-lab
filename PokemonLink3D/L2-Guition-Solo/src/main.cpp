@@ -46,29 +46,149 @@ static void command(const char*s){
 SPIClass screenBus(HSPI);
 Adafruit_ST7789 lcd(&screenBus,15,2,-1);
 int selected=0;
-void drawBox(){
- auto &st=box.state;
- const uint16_t bg=0x08E5, mint=0x56D6;
- lcd.fillScreen(bg);
- lcd.setTextWrap(false);
- lcd.setTextColor(mint);lcd.setTextSize(2);lcd.setCursor(12,12);
- lcd.printf("POKEMON LINK    %02d/30",occupied(st));
- if(!ready){lcd.setCursor(12,60);lcd.print("NVS ERROR");return;}
- for(int i=0;i<SLOTS;i++){
-  int x=10+(i%10)*30,y=44+30*(i/10);
-  lcd.fillRoundRect(x,y,26,26,4,st.slots[i].len?mint:0x21EB);
-  if(i==selected)lcd.drawRoundRect(x-1,y-1,28,28,5,0xFF60);
-  lcd.setCursor(x+7,y+9);lcd.setTextSize(1);
-  lcd.setTextColor(st.slots[i].len?bg:0xBDF7);lcd.printf("%02d",i+1);
+#include <Wire.h>
+#include <SD.h>
+#include "assets_generated.h"
+static GFXcanvas16 canvas(320,48);
+constexpr uint16_t BG=0x0863,FG=0xFFFF,MINT=0x4F59,GOLD=0xFEC5,MUTED=0xA536,PANEL=0x1967;
+static int phase=0,rx0=0,ry0=0;
+static int view=0,orient=-1,inv=0,bgr=0;
+static bool touch=false;
+static char card[28]="Sin tarjeta";
+static void txt(int x,int y,uint16_t c,int size,const char* s){
+ canvas.setCursor(x,y);canvas.setTextSize(size);canvas.setTextColor(c);canvas.print(s);
+}
+static void sendBand(int y,int h){
+ lcd.drawRGBBitmap(0,y,canvas.getBuffer(),320,h);
+ canvas.fillScreen(BG);
+}
+static int dex(uint16_t s){return s<412?pgm_read_word(&species_to_dex[s]):0;}
+static const char* nameOf(uint16_t s){int d=dex(s);return d?species_names[d]:"Desconocido";}
+
+static void icon(int x,int y,Pokemon &m,int scale,uint16_t bg){
+ int d=dex(m.species);if(!d)return;
+ const SpriteAsset &a=sprite_assets[(d-1)*2+int(m.shiny)];
+ for(int j=0;j<32;j++)for(int i=0;i<32;i++){
+  int v=a.pix[j*16+i/2];v=i%2?v&15:v>>4;
+  if(v)canvas.fillRect(x+scale*i,y+scale*j,scale,scale,a.pal[v]);
  }
- auto &r=st.slots[selected];lcd.setTextSize(2);lcd.setTextColor(0xFFFF);lcd.setCursor(12,150);
- if(r.len){
-  Pokemon m{};if(decode(r.pk,r.len,m)){lcd.print("PK3 ERROR");return;}
-  lcd.printf("#%03u %s%s",m.species,m.species==158?"Totodile ":"",m.shiny?"SHINY":"");
-  lcd.setCursor(12,178);lcd.printf("CRC %08lX",(unsigned long)crc32(r.pk,r.len));
- }else lcd.print("Casilla libre");
- lcd.setCursor(12,218);lcd.setTextSize(1);lcd.setTextColor(mint);
- lcd.print("USB 115200    BOOT: siguiente    L2 SOLO");
+}
+static void colors(){
+ lcd.invertDisplay(inv);
+ uint8_t m=0xA0|(bgr?8:0);
+ lcd.sendCommand(0x36,&m,1);
+}
+static void drawBox(){
+ if(!canvas.getBuffer())return;
+ char b[80];auto& st=box.state;int page=selected/15;
+ canvas.fillScreen(BG);canvas.setTextWrap(false);
+ if(!ready){txt(8,6,GOLD,2,"ERROR NVS");sendBand(0,32);return;}
+ if(view==3){
+  lcd.fillScreen(BG);
+  lcd.setTextSize(1);lcd.setTextColor(FG);lcd.setCursor(60,115);lcd.print("Toca el centro de la cruz amarilla");
+  int x=phase?297:22;lcd.drawFastHLine(x-15,22,31,GOLD);lcd.drawFastVLine(x,7,31,GOLD);return;
+ }
+ snprintf(b,sizeof b,"LINK 1.1   %02d/30",occupied(st));txt(6,8,MINT,2,b);
+ txt(229,10,MUTED,1,touch?(orient<0?"SIN CALIBRAR":"TACTIL OK"):"SOLO BOOT");
+ sendBand(0,32);
+ auto&r=st.slots[selected];Pokemon m{};
+ bool ok=r.len&&!decode(r.pk,r.len,m);
+ if(view==0){
+  for(int row=0;row<3;row++){
+   for(int col=0;col<5;col++){
+    int k=15*page+5*row+col,x=64*col;auto&q=st.slots[k];Pokemon a{};
+    canvas.fillRoundRect(x+2,1,60,45,5,PANEL);
+    if(k==selected)canvas.drawRoundRect(x+2,1,60,45,5,MINT);
+    snprintf(b,sizeof b,"%02d",k+1);txt(x+5,5,MUTED,1,b);
+    if(q.len&&!decode(q.pk,q.len,a)){icon(x+17,7,a,1,PANEL);if(a.shiny)txt(x+51,5,GOLD,1,"*");}
+   }
+   sendBand(32+48*row,48);
+  }
+  if(ok)snprintf(b,sizeof b,"%s %s  %08lX",nameOf(m.species),m.shiny?"SHINY":"",(unsigned long)crc32(r.pk,r.len));
+  else snprintf(b,sizeof b,"Casilla libre   |   Caja %d/2",page+1);
+  txt(7,7,ok&&m.shiny?GOLD:FG,1,b);sendBand(176,24);
+ }else if(view==1&&ok){
+  icon(6,5,m,1,BG);txt(50,3,FG,2,nameOf(m.species));
+  snprintf(b,sizeof b,"#%03d %s  OT %s   %s",dex(m.species),m.shiny?"SHINY":"",m.trainer,nature_names[m.nature]);
+  txt(50,26,GOLD,1,b);sendBand(32,42);
+  if(m.party)snprintf(b,sizeof b,"Nv %d    PS %d/%d    EXP %lu",m.level,m.hp,m.maxhp,(unsigned long)m.xp);
+  else snprintf(b,sizeof b,"PK3 caja    EXP %lu",(unsigned long)m.xp);
+  txt(8,3,MINT,1,b);
+  for(int i=0;i<4;i++)txt(8+(i%2)*156,18+(i/2)*15,FG,1,m.moves[i]<=354?move_names[m.moves[i]]:"?");
+  sendBand(74,46);
+  txt(8,4,MUTED,1,"      PS   ATQ  DEF  VEL  AT.E DE.E");
+  for(int j=0;j<2;j++){auto v=j?m.ev:m.iv;snprintf(b,sizeof b,"%s  %4u %4u %4u %4u %4u %4u",j?"EV":"IV",v[0],v[1],v[2],v[3],v[4],v[5]);txt(8,18+14*j,FG,1,b);}
+  sendBand(120,46);snprintf(b,sizeof b,"CRC %08lX",(unsigned long)crc32(r.pk,r.len));txt(8,10,MUTED,1,b);sendBand(166,34);
+ }else{
+  txt(10,5,FG,2,"Diagnostico");txt(10,30,MINT,1,card);sendBand(32,44);
+  for(int i=0;i<3;i++){canvas.fillRect(8+i*104,1,96,20,i==0?0xf800:i==1?0x07e0:0x001f);txt(12+i*104,27,FG,1,i==0?"ROJO":i==1?"VERDE":"AZUL");}sendBand(76,44);
+  txt(8,4,FG,1,"Toca para ajustar:");txt(8,22,MINT,1,"INVERTIR        RGB/BGR       CALIBRAR");sendBand(120,40);
+  txt(8,8,MUTED,1,"BOOT corto: avanzar  |  largo: abrir / volver");sendBand(160,40);
+ }
+ const char*labels[3][3]={{"OTRA CAJA","FICHA","AJUSTES"},{"CAJA","SIGUIENTE","AJUSTES"},{"CAJA","PROBAR SD","COLOR"}};
+ for(int j=0;j<3;j++){canvas.fillRoundRect(2+j*106,2,102,36,5,PANEL);txt(21+j*106,16,MINT,1,labels[view][j]);}sendBand(200,40);
+}
+
+static void probeSD(){
+ if(!SD.begin(5,SPI,4000000,"/sd",3,false)){strcpy(card,"SD: sin montar");SD.end();return;}
+ snprintf(card,sizeof card,"SD: %llu MiB",SD.cardSize()>>20);SD.end();
+}
+static void settings(int k){
+ if(k==2){if(touch){phase=0;view=3;}return;}
+ if(k==0)inv=!inv;else bgr=!bgr;
+ colors();prefs.putUChar("color",inv+2*bgr);
+}
+static void nextSlot(){
+ for(int d=1;d<=30;d++){int k=(selected+d)%30;if(box.state.slots[k].len){selected=k;break;}}
+}
+static void tap(int x,int y){
+ if(!ready)return;
+ if(view==3){
+  if(!phase){rx0=x;ry0=y;phase=1;}
+  else if(max(abs(x-rx0),abs(y-ry0))>160){
+   bool swap=abs(y-ry0)>abs(x-rx0);
+   orient=int(swap)|((swap?ry0:rx0)>150?2:0)|((swap?rx0:ry0)>110?4:0);
+   prefs.putUChar("orient",orient);phase=0;view=0;
+  }
+ }else{
+  if(orient<0){view=3;phase=0;drawBox();return;}
+  if(orient&1){int t=x;x=y;y=t;}
+  if(orient&2)x=319-x;
+  if(orient&4)y=239-y;
+  if(x<0||x>=320||y<0||y>=240)return;
+  int k=min(2,x/106);
+  if(y>=200){
+   if(view==0){if(k==0)selected=(selected+15)%30;else if(k==2)view=2;else if(box.state.slots[selected].len)view=1;}
+   else if(k==0)view=0;
+   else if(view==1){if(k==1)nextSlot();else view=2;}
+   else if(k==1)probeSD();else settings(0);
+  }else if(view==0&&y>=32&&y<176){
+   selected=selected/15*15+(y-32)/48*5+x/64;
+   if(box.state.slots[selected].len)view=1;
+  }else if(view==2&&y>=120&&y<160)settings(k);
+  else return;
+ }
+ drawBox();
+}
+static void pollPanel(uint32_t now){
+ static uint32_t poll=0,press=0,change=0;static int prev=HIGH,stable=HIGH;static bool held=false;
+ int key=digitalRead(0);if(prev!=key){change=now;prev=key;}
+ if(now-change>40&&stable!=key){stable=key;if(!key)press=now;
+ else if(ready){
+  if(now-press>=650){if(view)view=0;else view=box.state.slots[selected].len?1:2;}
+  else if(view==0)selected=(selected+1)%30;
+  else if(view==1)nextSlot();
+  else if(view==2)settings(0);
+  else view=0;
+  drawBox();
+ }}
+ if(!touch||now-poll<22)return;
+ poll=now;Wire.beginTransmission(0x15);Wire.write(2);
+ if(Wire.endTransmission(false)||Wire.requestFrom((uint8_t)0x15,(size_t)5,true)!=5)return;
+ int n=Wire.read()&15,x=(Wire.read()&15)<<8;x|=Wire.read();
+ int y=(Wire.read()&15)<<8;y|=Wire.read();
+ if(!n){held=false;return;}
+ if(n==1&&!held){held=true;tap(x,y);}
 }
 void setup(){
  Serial.begin(115200);
@@ -79,7 +199,16 @@ void setup(){
   if(!restored)ready=false; // fail closed, no overwrite on corrupted storage
  }
  pinMode(0,INPUT_PULLUP);
- screenBus.begin(14,-1,13,15);lcd.init(240,320,SPI_MODE0);lcd.setRotation(1);lcd.invertDisplay(false);
+ screenBus.begin(14,-1,13,15);lcd.init(240,320,SPI_MODE0);lcd.setRotation(1);SPI.begin(18,19,23,5);
+ pinMode(5,OUTPUT);digitalWrite(5,HIGH);
+ Wire.begin(33,32,100000);Wire.setTimeOut(15);
+ delay(150);Wire.beginTransmission(0x15);touch=Wire.endTransmission()==0;
+ if(ready){
+  int c=prefs.getUChar("color",0);inv=c&1;bgr=(c>>1)&1;
+  orient=prefs.getUChar("orient",255);if(orient>7)orient=-1;
+ }
+ colors();probeSD();Serial.printf("V1.1 TOUCH=%d %s\n",touch,card);
+ 
  pinMode(27,OUTPUT);digitalWrite(27,HIGH);
  for(int i=0;i<SLOTS;i++)if(box.state.slots[i].len){selected=i;break;}
  drawBox();
@@ -88,13 +217,11 @@ void setup(){
 void loop(){
  uint32_t now=millis();hostLine.tick(now);
  if(active&&elapsed(now,last,15000)){active=false;Serial.println("ERR LINK_TIMEOUT");}
- static uint32_t changed=0;static int prev=HIGH,stable=HIGH;
- int key=digitalRead(0);if(key!=prev){changed=now;prev=key;}
- if(now-changed>40 && stable!=key){stable=key;if(!key){selected=(selected+1)%SLOTS;drawBox();}}
+ pollPanel(now);
  while(Serial.available())if(auto s=hostLine.feed(Serial.read(),millis())){
   if(!strcmp(s,"DEVICE")){Serial.println(ready?"OK GUITION SOLO 1":"ERR NVS");continue;}
   auto rev=box.state.revision;command(s);
-  if(rev!=box.state.revision){selected=box.slot;drawBox();}
+  if(rev!=box.state.revision){view=0;selected=box.slot;drawBox();}
  }
  delay(1);
 }
