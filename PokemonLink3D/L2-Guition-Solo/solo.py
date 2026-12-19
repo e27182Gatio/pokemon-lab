@@ -15,13 +15,28 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("port")
     p.add_argument("file",nargs="?",type=pathlib.Path)
+    p.add_argument("--box",type=int,choices=range(9),default=0)
+    p.add_argument("--export",type=int,choices=range(1,31),metavar="SLOT")
+    p.add_argument("--out",type=pathlib.Path)
     a=p.parse_args()
+    if bool(a.export)!=bool(a.out) or (a.export and a.file):
+        p.error("Use --export SLOT --out FILE without an input PK3")
     pk=a.file.read_bytes() if a.file else None
     if pk is not None and len(pk) not in (80,100): p.error("Expected PK3 of 80 or 100 bytes")
     with serial.Serial(a.port,115200,timeout=.5,write_timeout=3) as s:
         time.sleep(2.5)
         s.reset_input_buffer()
         print(query(s,"DEVICE","OK GUITION SOLO 1"))
+        print(query(s,"BANK "+str(a.box),"OK BANK "+str(a.box)))
+        if a.export:
+            line=query(s,"GET "+str(a.export),"PK3 ").split()
+            data=bytes.fromhex(line[3])
+            if len(data) not in (80,100) or int(line[1])!=a.export or int(line[2],16)!=zlib.crc32(data):
+                raise RuntimeError("Invalid response")
+            with a.out.open("xb") as f:
+                f.write(data)
+            if a.out.read_bytes()!=data: raise RuntimeError("File mismatch")
+            print("EXPORTED",a.out,line[2])
         if pk is not None:
             crc="%08X"%(zlib.crc32(pk)&0xffffffff)
             query(s,"HELLO","OK HELLO")
