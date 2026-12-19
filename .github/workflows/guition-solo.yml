@@ -1,7 +1,7 @@
 name: L2 GUITION SOLO
 on:
   push:
-    branches: [l2-guition-solo]
+    branches: [l2-guition-solo-v1.1]
     paths: ['PokemonLink3D/L2-Guition-Solo/**','.github/workflows/guition-solo.yml']
 permissions:
   contents: read
@@ -13,19 +13,28 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: python -m pip install platformio==6.1.18 Pillow==11.3.0
+      - name: Retrieve pinned Gen III artwork and build atlas
+        run: |
+          git init /tmp/pokesprites
+          git -C /tmp/pokesprites remote add origin https://github.com/PokeAPI/sprites.git
+          git -C /tmp/pokesprites sparse-checkout init --cone
+          git -C /tmp/pokesprites sparse-checkout set sprites/pokemon/versions/generation-iii/firered-leafgreen
+          git -C /tmp/pokesprites fetch --depth=1 --filter=blob:none origin d7b009d97244ac1454f6ef44ed808ad5b9f8edab
+          git -C /tmp/pokesprites checkout --detach FETCH_HEAD
+          cd PokemonLink3D/L2-SIM-Dual
+          python scripts/build_assets.py /tmp/pokesprites/sprites/pokemon/versions/generation-iii/firered-leafgreen
       - run: |
-          python -m pip install platformio==6.1.18
           cd PokemonLink3D/L2-Guition-Solo
           python -m py_compile solo.py
           pio run
           mkdir dist
           cp solo.py dist/
-          cp .pio/build/guition/{bootloader.bin,partitions.bin,firmware.bin} dist/
-          cp ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin dist/
+          cp .pio/build/guition/firmware.bin dist/
           cd dist
           sha256sum *.bin solo.py > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: L2-Guition-Solo
+          name: L2-Guition-Solo-V1.1
           path: PokemonLink3D/L2-Guition-Solo/dist/
           if-no-files-found: error
