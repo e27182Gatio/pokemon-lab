@@ -8,3 +8,6 @@ g++ -std=c++17 -fsanitize=undefined -fno-sanitize-recover=all -Isrc -I../L2-SIM-
 "$tmp/test" "${1:-$tmp/sample.pk3}"
 python -m unittest discover -s ../L2-SIM-Dual/tests -p test_inventory.py
 python tests/backup_test.py "${1:-$tmp/sample.pk3}"
+g++ -std=c++17 -fsanitize=undefined -fno-sanitize-recover=all -Isrc -I../L2-SIM-Dual/include tests/index.cpp -o "$tmp/index"
+"$tmp/index" "${1:-$tmp/sample.pk3}"
+python tests/link_test.py "${1:-$tmp/sample.pk3}"
