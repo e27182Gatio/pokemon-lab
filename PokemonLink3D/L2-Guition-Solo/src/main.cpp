@@ -5,7 +5,8 @@
 using namespace plbox;
 static Preferences prefs;static bool ready=false;
 #include <SPI.h>
-#include <SD.h>
+#include <SdFat.h>
+static SdFs disk;
 static int bank=0,side=-1;
 static bool mounted=false;
 static State internal, candidate, scratch;
@@ -15,22 +16,22 @@ static void pathFor(char* path,int n,int which){
 }
 static int readImage(int n,int which,State &st){
  char path[32];pathFor(path,n,which);
- if(!SD.exists(path))return 0;
- File f=SD.open(path,FILE_READ);uint32_t hash;
+ if(!disk.exists(path))return 0;
+ FsFile f=disk.open(path,O_RDONLY);uint32_t hash;
  if(!f||f.size()!=sizeof(State)+4||f.read((uint8_t*)&hash,4)!=4||
  f.read((uint8_t*)&st,sizeof st)!=sizeof st||hash!=crc32((uint8_t*)&st,sizeof st)||!valid(st))return -1;
  return 1;
 }
 static bool sdCommit(const State &st){
  if(!mounted||!valid(st))return false;
- if(!SD.exists("/PL12")&&!SD.mkdir("/PL12"))return false;
+ if(!disk.exists("/PL12")&&!disk.mkdir("/PL12"))return false;
  if(side>=0&&(readImage(bank,side,scratch)!=1||scratch.revision+1!=st.revision))return false;
  int dst=side==0?1:0;
  char path[32];pathFor(path,bank,dst);
- if(side<0&&(SD.exists(path)||readImage(bank,1,scratch)!=0))return false;
- File f=SD.open(path,FILE_WRITE);uint32_t hash=crc32((const uint8_t*)&st,sizeof st);
+ if(side<0&&(disk.exists(path)||readImage(bank,1,scratch)!=0))return false;
+ FsFile f=disk.open(path,O_WRONLY|O_CREAT|O_TRUNC);uint32_t hash=crc32((const uint8_t*)&st,sizeof st);
  if(!f||f.write((uint8_t*)&hash,4)!=4||f.write((const uint8_t*)&st,sizeof st)!=sizeof st)return false;
- f.flush();f.close();
+ if(!f.sync()||!f.close())return false;
  if(readImage(bank,dst,scratch)!=1||memcmp(&scratch,&st,sizeof st))return false;
  side=dst;return true;
 }
@@ -103,14 +104,14 @@ SPIClass screenBus(HSPI);
 Adafruit_ST7789 lcd(&screenBus,15,2,-1);
 int selected=0;
 #include <Wire.h>
-#include <SD.h>
+
 #include "assets_generated.h"
 static GFXcanvas16 canvas(320,48);
 constexpr uint16_t BG=0x0863,FG=0xFFFF,MINT=0x4F59,GOLD=0xFEC5,MUTED=0xA536,PANEL=0x1967;
 static int phase=0,rx0=0,ry0=0;
 static int view=0,orient=-1,inv=0,bgr=0;
 static bool touch=false;
-static char card[28]="Sin tarjeta";
+static char card[51]="Sin tarjeta";
 static void txt(int x,int y,uint16_t c,int size,const char* s){
  canvas.setCursor(x,y);canvas.setTextSize(size);canvas.setTextColor(c);canvas.print(s);
 }
@@ -144,8 +145,8 @@ static void drawBox(){
   lcd.setTextSize(1);lcd.setTextColor(FG);lcd.setCursor(60,115);lcd.print("Toca el centro de la cruz amarilla");
   int x=phase?297:22;lcd.drawFastHLine(x-15,22,31,GOLD);lcd.drawFastVLine(x,7,31,GOLD);return;
  }
- snprintf(b,sizeof b,"V1.2 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,8,MINT,2,b);
- txt(229,10,MUTED,1,touch?(orient<0?"SIN CALIBRAR":"TACTIL OK"):"SOLO BOOT");
+ snprintf(b,sizeof b,"V1.2.1 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,8,MINT,2,b);
+ txt(237,10,MUTED,1,touch?(orient<0?"SIN CALIBRAR":"TACTIL OK"):"SOLO BOOT");
  sendBand(0,32);
  auto&r=st.slots[selected];Pokemon m{};
  bool ok=r.len&&!decode(r.pk,r.len,m);
@@ -185,11 +186,36 @@ static void drawBox(){
  for(int j=0;j<3;j++){canvas.fillRoundRect(2+j*106,2,102,36,5,PANEL);txt(21+j*106,16,MINT,1,labels[view][j]);}sendBand(200,40);
 }
 
-static void probeSD(){
+static unsigned attempts=0;
+static void probeSD(bool show=false){
  if(bank)return;
- if(mounted)SD.end();mounted=false;
- if(!SD.begin(5,SPI,4000000,"/sd",3,false)){strcpy(card,"SD: sin montar");SD.end();return;}
- snprintf(card,sizeof card,"SD: %llu MiB",SD.cardSize()>>20);mounted=true;
+ ++attempts;
+ mounted=false;
+ for(unsigned mhz: {4u,2u,1u}){
+  snprintf(card,sizeof card,"Prueba %u: leyendo SD a %u MHz...",attempts,mhz);
+  if(show){drawBox();delay(300);}
+  Serial.printf("SD TRY=%u SPI=%uMHz CS=5 SCK=18 MISO=19 MOSI=23\n",attempts,mhz);
+  SPI.begin(18,19,23,5);
+  if(!disk.cardBegin(SdSpiConfig(5,SHARED_SPI,SD_SCK_MHZ(mhz),&SPI))){
+   snprintf(card,sizeof card,"#%u SPI fallo %uMHz cod=%02X dato=%02X",attempts,mhz,disk.sdErrorCode(),disk.sdErrorData());
+  }else{
+   unsigned mib=disk.card()->sectorCount()/2048;
+   Serial.printf("SD CARD=%uMiB\n",mib);
+   if(!disk.volumeBegin()){
+    snprintf(card,sizeof card,"#%u SD %uMiB: fallo volumen %uMHz",attempts,mib,mhz);
+   }else{
+    FsFile root=disk.open("/",O_RDONLY);
+    if(root && root.isDirectory()){
+     root.close();
+     unsigned type=disk.fatType();
+     snprintf(card,sizeof card,"#%u OK %s %uMiB %uMHz",attempts,type==64?"exFAT":type==32?"FAT32":"FAT16",mib,mhz);
+     mounted=true;
+    }else snprintf(card,sizeof card,"#%u SD fallo al abrir raiz %uMHz",attempts,mhz);
+   }
+  }
+  Serial.printf("SD %s\n",card);
+  if(mounted)return;
+ }
 }
 static void settings(int k){
  if(k==2){if(touch){phase=0;view=3;}return;}
@@ -223,11 +249,11 @@ static void tap(int x,int y){
     else if(moving>=0)moving=-1;
     else if(!mounted)strcpy(notice,"Sin SD. Ajustes > Probar SD");
     else if(switchBox((bank+1)%9))selected=0;
-    else {switchBox(0);selected=0;strcpy(notice,"Error SD. Volviendo a interna.");}
+    else {switchBox(0);selected=0;strcpy(notice,"Error disk. Volviendo a interna.");}
    }
    else if(k==0)view=0;
    else if(view==1){if(k==1)nextSlot();else {moving=selected;notice[0]=0;view=0;}}
-   else if(k==1){switchBox(0);selected=0;probeSD();}else settings(0);
+   else if(k==1){switchBox(0);selected=0;probeSD(true);}else settings(0);
   }else if(view==0&&y>=32&&y<176){
    selected=selected/15*15+(y-32)/48*5+x/64;
    notice[0]=0;if(moving>=0)relocate(selected);else if(box.state.slots[selected].len)view=1;
@@ -273,7 +299,7 @@ void setup(){
   int c=prefs.getUChar("color",0);inv=c&1;bgr=(c>>1)&1;
   orient=prefs.getUChar("orient",255);if(orient>7)orient=-1;
  }
- colors();probeSD();Serial.printf("V1.2 TOUCH=%d %s\n",touch,card);
+ colors();probeSD();Serial.printf("V1.2.1 TOUCH=%d %s\n",touch,card);
  
  pinMode(27,OUTPUT);digitalWrite(27,HIGH);
  for(int i=0;i<SLOTS;i++)if(box.state.slots[i].len){selected=i;break;}
@@ -286,8 +312,13 @@ void loop(){
  if(!active)pollPanel(now);
  while(Serial.available())if(auto s=hostLine.feed(Serial.read(),millis())){
   if(!strcmp(s,"DEVICE")){Serial.println(ready?"OK GUITION SOLO 1":"ERR NVS");continue;}
+  if(!strcmp(s,"SDTEST")){
+   if(active||!switchBox(0)){Serial.println("ERR BUSY");continue;}
+   selected=0;view=2;probeSD(true);drawBox();
+   Serial.println(mounted?"OK SDTEST":"ERR SDTEST");continue;
+  }
   if(!strncmp(s,"BANK ",5)){
-   if(active||strlen(s)!=6||!switchBox(s[5]-'0')){Serial.println("ERR BANK");continue;}
+   if(active||strlen(s)!=6||!switchBox(s[5]-'0')){Serial.println(!mounted&&s[5]!='0'?"ERR BANK SD sin montar; usa --sd":"ERR BANK");continue;}
    selected=0;view=0;drawBox();Serial.printf("OK BANK %d\n",bank);continue;
   }
   auto rev=box.state.revision;command(s);
