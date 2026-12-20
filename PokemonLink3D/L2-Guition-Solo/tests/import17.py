@@ -47,3 +47,33 @@ assert port.readline().strip()==b"OK PA9"
 port.p.stdin.close()
 assert port.p.wait()==0
 print("PASS USB Python/C++ PK3 and EK3 all 24 orders, duplicates, PA9, wrong size, checksum, SD change")
+
+import sd
+port=Port()
+def check(cmd,reply):
+    port.write((cmd+"\n").encode())
+    result=port.readline().decode().strip()
+    assert result==reply,(result,reply)
+
+check("SEED","OK")
+check("RESTORE","OK")
+for end,state in [("CANCEL","OK CANCEL"),("SAVE","ERR SAVE"),("DATA 9 aa","ERR BLOCK")]:
+    check("FS18 PUT 423056 5931E198 /PL17/ATLAS.BIN","OK READY")
+    check("FS18 DATA 0 ff","OK DATA 1")
+    check("FS18 "+end,state)
+    check("CHECK","OK")
+check("FS18 PUT 1 00000000 /USB/a","OK READY")
+check("FS18 DATA 0 01","OK DATA 1")
+check("FS18 SAVE","ERR SAVE")
+for path in ("/USB/../PL15/a","/PL15/a","/IMPORT//a","/PL12/x"):
+    check("FS18 PUT 1 00000000 "+path,"ERR PATH")
+check("FS18 MKDIR /USB","OK MKDIR")
+sd.upload(port,pathlib.Path("sd.py"),"/USB/TEST.TXT")
+check("FS18 PUT 1 00000000 /USB/TEST.TXT","ERR EXISTS")
+atlas=pathlib.Path("PL17/ATLAS.BIN")
+if atlas.exists():
+    for _ in range(2):
+        sd.upload(port,atlas,"/PL17/ATLAS.BIN")
+port.p.stdin.close()
+assert port.p.wait()==0
+print("PASS USB18 cancel, recovery, CRC, paths, file and atlas")

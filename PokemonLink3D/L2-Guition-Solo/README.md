@@ -1,19 +1,32 @@
-# Pokémon Link · Guition Solo 1.7.0
+# Pokémon Link · Guition Solo 1.8.0
 
 Banco de archivos individuales para la Guition JC2432W328 con ESP32 clásico de 4 MiB. La importación desde microSD y la consulta del banco funcionan sin Mac, PKHeX ni conexión a Internet. Se conservan las funciones anteriores. La conexión autónoma con Nintendo Switch sigue pendiente.
 
-## Desde la V1.6.0
+## Actualizar desde V1.7 por USB
 
-1. Cierra el monitor serie con Ctrl+] y apaga la Guition. Haz una copia de la microSD si quieres conservar también las recepciones PA9 y los informes. Los instaladores automáticos respaldan los PK3. La copia de la flash no incluye la tarjeta.
-2. Descomprime el ZIP. **Copia** la carpeta PL17 a la raíz de la tarjeta. Debe quedar /PL17/ATLAS.BIN. Conserva la copia en el ZIP extraído para la comprobación de hashes. Son 772 imágenes de los 386 Pokémon de tercera generación. Sin el archivo o si falla el CRC de una imagen, la pantalla usa su número de Pokédex. Conserva PL12, PL15 y PL16.
-3. Crea la carpeta IMPORT en la raíz de la tarjeta si todavía no existe. Copia dentro los archivos de Pokémon ya descargados o exportados por PKHeX. Usa nombres sencillos y carpetas sin subniveles. En Mac, expulsa la tarjeta antes de retirarla. Vuelve a insertarla con la Guition apagada.
-4. Conecta la placa, abre la carpeta extraída en VS Code y ejecuta una sola de las opciones siguientes. Revisa los conteos y escribe INSTALAR si coinciden. Espera la verificación final antes de tocar la pantalla.
+Deja la microSD en la Guition. Cierra miniterm con Ctrl+] y abre la carpeta descomprimida en VS Code. Ejecuta el primer comando, revisa los conteos y escribe INSTALAR. Cuando termine, activa el entorno y carga los sprites.
 
 ```bash
 bash actualizar_rapido.sh
+source .venv/bin/activate
+python sd.py sprites
 ```
 
-El modo rápido conserva la copia de PK3, comprueba la tabla de particiones y omite el respaldo completo de 4 MiB. Para crear también una imagen de la flash usa `bash actualizar.sh` en su lugar. Los dos modos conservan la tabla, escriben únicamente la aplicación en 0x10000 y comparan las nueve cajas antes y después. Admiten las versiones 1.3.0, 1.4.0, 1.4.1, 1.5.0 y 1.6.0. Si el puerto es distinto, indica su ruta después del nombre del script. Se necesita python3 y conexión para instalar las dependencias del actualizador. Respaldos en ~/Documents/PokemonLink-Backups/pre170-… Si hay diferencias detente y conserva ambas copias.
+La carga crea /PL17 y verifica el ATLAS.BIN de 423056 bytes con CRC 5931E198. Si ya coincide, omite la escritura. Incluye los 772 sprites de tercera generación. PA9 conserva la ficha de texto. La placa puede reiniciarse al abrir el puerto. Espera a que termine cada comando y evita tocar la pantalla o desconectar el cable. Si la transferencia se corta, repite el comando. El firmware escribe un temporal reservado .PL18.TMP, verifica el CRC y después sustituye el atlas. Si el archivo anterior existe se reserva como /PL17/OLD18.BAK. Al iniciar se intenta recuperar esa copia si falta el atlas. Un corte eléctrico puede afectar al sistema de archivos.
+
+## Administrar la tarjeta
+
+```bash
+python sd.py listar /PL17
+python sd.py crear /USB/pruebas
+python sd.py subir README.md /USB/pruebas/guia.txt
+python sd.py listar /USB/pruebas
+python sd.py listar /PL15
+```
+
+Puerto alternativo con `python sd.py --puerto /dev/cu.usbserial-110 sprites`. Para archivos genéricos se permiten /USB e /IMPORT. Usa nombres sin espacios ni tildes de hasta 48 caracteres, rutas de hasta 96 y archivos de hasta 8 MiB. Los destinos diferentes con el mismo nombre se rechazan. Para elegir un Pokémon desde la pantalla, súbelo a /IMPORT sin subcarpetas. Para importarlo directamente al banco usa cargar.py. No hay borrado general. El listado de /PL15 y /PL17 es de consulta.
+
+El modo rápido conserva la copia de PK3, comprueba la tabla de particiones y omite el respaldo completo de 4 MiB. Para crear también una imagen de la flash usa `bash actualizar.sh` en su lugar. Los dos modos conservan la tabla, escriben únicamente la aplicación en 0x10000 y comparan las nueve cajas antes y después. Admiten las versiones 1.3.0, 1.4.0, 1.4.1, 1.5.0, 1.6.0 y 1.7.0. Si el puerto es distinto, indica su ruta después del nombre del script. Se necesita python3 y conexión para instalar las dependencias del actualizador. Respaldos en ~/Documents/PokemonLink-Backups/pre180-… Si hay diferencias detente y conserva ambas copias.
 
 ## Archivos admitidos
 
@@ -142,7 +155,7 @@ source .venv/bin/activate
 python switch.py preparar prueba01
 ```
 
-Espera a ver OK VERSION 1.7.0 antes de usar el táctil. Abrir el USB puede reiniciar la Guition. Entra en CAJAS, elige SD1, abre la ficha de un Pokémon y toca SWITCH LINK → LEYENDAS Z-A → PREPARAR. El Mac comprueba dos lecturas y guarda una copia en ~/Documents/PokemonLink-Sesiones/prueba01/origen.pk3, con plan.json e historial.jsonl. La selección previa se conserva en su caja. Elige un nombre nuevo para cada intento. Para otro puerto usa por ejemplo python switch.py --port /dev/cu.usbserial-110 preparar prueba02.
+Espera a ver OK VERSION 1.8.0 antes de usar el táctil. Abrir el USB puede reiniciar la Guition. Entra en CAJAS, elige SD1, abre la ficha de un Pokémon y toca SWITCH LINK → LEYENDAS Z-A → PREPARAR. El Mac comprueba dos lecturas y guarda una copia en ~/Documents/PokemonLink-Sesiones/prueba01/origen.pk3, con plan.json e historial.jsonl. La selección previa se conserva en su caja. Elige un nombre nuevo para cada intento. Para otro puerto usa por ejemplo python switch.py --port /dev/cu.usbserial-110 preparar prueba02.
 
 Esta prueba termina al mostrar PREPARADO. No abre ninguna conexión con la consola. Puedes practicar con un ejemplar de simulación, pero para probar un intercambio real comienza una sesión nueva con un Pokémon propio compatible con el juego. La opción ROJO F. / VERDE H. guarda la selección FRLG. Sigue la sección de link.py para formar el equipo de dos.
 

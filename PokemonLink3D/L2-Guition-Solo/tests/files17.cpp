@@ -19,7 +19,7 @@ struct FsFile{
  std::string path;
  int offset=0;
  explicit operator bool()const{return isDirectory()||card.count(path);}
- bool isDirectory()const{return path=="/IMPORT"||path=="/PL15";}
+ bool isDirectory()const{return path=="/IMPORT"||path=="/PL15"||path=="/PL17"||path=="/USB";}
  size_t getName(char*dest,size_t n){return snprintf(dest,n,"%s",path.substr(path.rfind('/')+1).c_str());}
  bool openNext(FsFile*dir,int){
   int k=0;
@@ -28,12 +28,16 @@ struct FsFile{
   }
   return false;
  }
+ size_t write(uint8_t*b,size_t n){auto&v=card[path];v.insert(v.end(),b,b+n);return n;}
  void close(){}
  size_t size()const{return card.at(path).size();}
- int read(void*d,int n){memcpy(d,card.at(path).data(),n);return n;}
+ int read(void*d,int n){memcpy(d,card.at(path).data()+offset,n);offset+=n;return n;}
 };
 struct {
- FsFile open(const char*p,int){return {p};}
+ FsFile open(const char*p,int flags){if(flags&O_CREAT)card[p]={};return {p};}
+ bool mkdir(const char*,bool=true){return true;}
+ bool remove(const char*p){return card.erase(p);}
+ bool rename(const char*p,const char*q){if(!card.count(p)||card.count(q))return false;card[q]=card[p];return remove(p);}
  bool exists(const char*p){return bool(FsFile{p});}
 }disk;
 struct Memory:Backend{bool commit(const State&s)override{return valid(s);}} memory;
@@ -61,6 +65,7 @@ void yield(){}
 int millis(){return 1;}
 struct {void println(const char*s){puts(s);}template<class...Args>void printf(const char*f,Args...a){std::printf(f,a...);}}Serial;
 #include "files17.h"
+#include "usb18.h"
 int main(int argc,char**argv){
  using namespace files17;
  if(argc==2){
@@ -74,7 +79,11 @@ int main(int argc,char**argv){
  }
  std::string cmd;
  while(std::getline(std::cin,cmd)){
-  if(cmd.find("I17 ")==0)usb(cmd.c_str()+4);
+  if(cmd=="SEED"){card[usb18::atlas]={1,2};puts("OK");}
+  else if(cmd=="CHECK"){assert(card.at(usb18::atlas).size()==2);puts("OK");}
+  else if(cmd=="RESTORE"){assert(disk.rename(usb18::atlas,usb18::backup));usb18::recover();puts("OK");}
+  else if(cmd.find("FS18 ")==0)usb18::command18(cmd.c_str()+5);
+  else if(cmd.find("I17 ")==0)usb(cmd.c_str()+4);
   else if(cmd.find("GET ")==0){
    int i=atoi(cmd.c_str()+4);auto&r=box.state.slots[i-1];char buf[201];tohex(r.pk,r.len,buf);
    printf("PK3 %d %08X %s\n",i,crc32(r.pk,r.len),buf);
