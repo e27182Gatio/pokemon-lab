@@ -165,7 +165,7 @@ static void detail(){
   }
   sendBand(y,40);
  }
- if(view==18)bottom14("CANCELAR","USB > PA9","GUARDAR");
+ if(view==18)bottom14("CANCELAR","REVISAR","GUARDAR");
  else bottom14("VOLVER","INTERCAMBIO",m.za?"JUEGOS":"COPIAR");
 }
 static const char*gameNames[]={"ROJO FUEGO / VERDE HOJA","RUBI / ZAFIRO / ESMERALDA","LET'S GO PIKACHU / EEVEE","ESPADA / ESCUDO","DIAMANTE B. / PERLA R.","LEYENDAS ARCEUS","ESCARLATA / PURPURA","LEYENDAS Z-A"};
@@ -187,14 +187,14 @@ static void menu(bool welcome){
   if(!y)txt(23,13,MINT,2,"POKEMON LINK CRYSTAL");
   if(welcome){
    if(d)portrait(104,51,y,40,d,lastArt>>16);
-   else if(y==80)txt(75,14,FG,2,"CRYSTAL  2.2");
+   else if(y==80)txt(75,14,FG,2,"CRYSTAL  2.3");
    if(y==160)txt(93,16,GOLD,1,loaded?"TOCA PARA COMENZAR":"FALTAN RECURSOS SD");
-   if(y==200)txt(91,12,MUTED,1,loaded?"GUITION    V2.2.0":"python sd.py cristal");
+   if(y==200)txt(91,12,MUTED,1,loaded?"GUITION    V2.3.0":"python sd.py cristal");
   }else{
    if(d)portrait(17,60,y,40,d,lastArt>>16);
    else if(y==80)txt(24,6,MINT,2,"CRYSTAL");
    if(y==160){char b[24];snprintf(b,sizeof b,"N.%03u  %s",d,(lastArt>>16)?"* SHINY":"");txt(23,23,GOLD,1,d?b:"POKEMON LINK");}
-   if(y==200)txt(29,13,MUTED,1,"V2.2.0");
+   if(y==200)txt(16,13,MINT,2,"WI-FI");
    for(int i=0;i<6;i++){
     int t=39+i*32-y;
     canvas.drawRect(141,t,169,30,MINT);canvas.fillTriangle(149,t+10,149,t+20,155,t+15,GOLD);
@@ -212,7 +212,7 @@ static void exchange(){
  txt(12,8,FG,1,b);txt(12,25,MINT,1,m.za?"COPIA USB LISTA PARA EL MAC":"PREPARAR CON SWITCH LINK");sendBand(76,42);
  txt(12,11,GOLD,1,"SWITCH 2   SIN ENLACE");sendBand(118,42);
  txt(12,11,FG,1,"El original permanece en su caja.");sendBand(160,40);
- bottom14("VOLVER",m.za?"":"SWITCH LINK","MENU");
+ bottom14("VOLVER",m.za?"WI-FI":"SWITCH LINK","MENU");
 }
 static void draw(){
  if(view==15||view==12)menu(view==15);

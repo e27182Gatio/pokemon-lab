@@ -20,3 +20,4 @@ g++ -std=c++17 -fsanitize=undefined -fno-sanitize-recover=all -Isrc -I../L2-SIM-
 "$tmp/files" "${1:-$tmp/sample.pk3}"
 python tests/import17.py "$tmp/files"
 python tests/test_banco22.py
+python tests/test_wifi23.py

@@ -99,8 +99,8 @@ def main():
         time.sleep(3)
         port.reset_input_buffer()
         v=query(port,'VERSION','OK VERSION ')
-        if v.split()[2]!='2.2.0' or 'sd=1' not in v.split():
-            raise RuntimeError('Necesitas V2.2.0 y la microSD montada.')
+        if v.split()[2]!='2.3.0' or 'sd=1' not in v.split():
+            raise RuntimeError('Necesitas V2.3.0 y la microSD montada.')
         if args.banco:
             print(query(port,'CRYSTAL INFO','OK CRYSTAL '))
             measure(port,args.banco)

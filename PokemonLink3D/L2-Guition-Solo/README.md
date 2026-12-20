@@ -1,6 +1,19 @@
-# Pokémon Link Crystal 2.2.0
+# Pokémon Link Crystal 2.3.0
 
 Guition JC2432W328 de 320 × 240 con ESP32 clásico. La rama contiene firmware y pruebas. El arte privado se entrega solo en el paquete personal. El artefacto de GitHub Actions contiene un binario de compilación, sin los recursos ni el instalador. Utiliza el ZIP completo para instalar.
+
+## V2.3 — Enlace local Mac y Guition
+
+Cierra miniterm y ejecuta `bash actualizar_rapido.sh /dev/cu.usbserial-110` desde la carpeta extraída con internet. Escribe INSTALAR cuando se solicite. La actualización rápida conserva la partición de datos y comprueba los PK3. No crea una imagen completa de la flash ni respalda la microSD. Mantén la alimentación durante la instalación. Para una copia completa usa actualizar.sh.
+
+1. Abre INTERCAMBIO, elige un PA9 y entra en DETALLES. En COPIA USB LISTA toca WI-FI. Si solo quieres recibir, toca WI-FI abajo a la izquierda del menú principal.
+2. En el Mac conéctate a la red Crystal-XXXX de la pantalla con su clave de 16 caracteres. Acepta permanecer conectado sin internet y permite el acceso a la red local. Cada sesión cambia de red y clave. Admite un equipo. Mantén la clave privada.
+3. Ejecuta `python3 wifi.py --prueba` en la carpeta. Vuelve a introducir la clave cuando se solicite. La Guition compara la copia devuelta byte por byte. El Mac conserva el archivo en EXPORT. El original permanece en la tarjeta.
+4. Ejecuta `python3 wifi.py --banco 50` para repetir la ida y vuelta sin escribir en la tarjeta. El informe Crystal-WiFi-*.csv queda en el directorio actual. Mide tiempo combinado de descarga y eco, reintentos y RAM mínima muestreada durante la sesión.
+5. Para enviar desde el Mac a la Guition usa `python3 wifi.py --recibir EXPORT/1234ABCD.pa9` sustituyendo el nombre por el real. Desliza para revisar y toca GUARDAR o CANCELAR en 90 segundos. Si ya existe se conserva una sola copia.
+6. Toca CERRAR para volver a USB y reconecta el Mac a su Wi-Fi habitual. La sesión termina tras cinco minutos sin tráfico válido. Si se corta, vuelve a la red indicada y repite la operación tras revisar la caja. El cliente reintenta pérdidas breves. Un corte después de GUARDAR puede perder la respuesta.
+
+La Guition usa WPA2, UDP local 192.168.4.1 en el puerto 42323, autenticación HMAC-SHA256 y CRC32. El modo local excluye el barrido pasivo y los comandos USB. Permite gestionar PA9 sin un router. No implementa LDN ni intercambio con Nintendo Switch. En Windows usa py -3 en lugar de python3.
 
 ## V2.2 — Windows y medición de USB con la radio activa
 
@@ -10,7 +23,7 @@ Según https://github.com/Decryptu/pokeldn/blob/main/docs/hardware_adapters.md l
 
 Actualiza desde el Mac como se indica abajo. Para medir la convivencia de Crystal y el barrido Wi-Fi, cierra miniterm, activa el entorno y ejecuta `python enlace.py --banco 5`. La pantalla cuenta respuestas USB durante cada barrido. El CSV local incluye respuestas completas, tiempo de ida y vuelta en ms, RAM interna y distribución por canal. Solo se cuentan las respuestas recibidas mientras se está midiendo. Si se interrumpe la prueba se conservan las filas completas. Un campo USB alto no demuestra compatibilidad LDN. Mantén la placa conectada sin tocarla durante la prueba.
 
-Para ejecutar la misma medición en Windows con Python 3.10 o posterior y la V2.2 instalada, abre PowerShell en la carpeta y ejecuta:
+Para ejecutar la misma medición en Windows con Python 3.10 o posterior y la V2.3 instalada, abre PowerShell en la carpeta y ejecuta:
 
 ```powershell
 py -3 -m venv .venv-win
@@ -25,7 +38,7 @@ Si hay varios puentes serie, agrega --puerto COM3 sustituyendo COM3 por el puert
 Cierra el monitor serie y ejecuta primero `source .venv/bin/activate` desde el ZIP extraído después de actualizar. La placa continúa con Crystal y el puerto serie a 115200. La radio sigue en modo de exploración pasiva. Ninguna de estas pruebas requiere una consola ni un código de intercambio.
 
 - `python enlace.py --prueba` exporta un PA9 y lo devuelve a la RAM de la Guition para compararlo byte por byte con la microSD. En la Guition elige INTERCAMBIO, selecciona el PA9 y toca DETALLES. Pulsa Enter en el Mac cuando veas COPIA USB LISTA. El resultado esperado es Ida y vuelta USB idéntica. El original permanece en su caja.
-- `python enlace.py --recibir EXPORT/90ED6108.pa9` permite revisar un PA9 del Mac en la pantalla durante 90 segundos. Se puede deslizar para consultar sus cuatro páginas. GUARDAR lo incorpora al banco PA9 solo si es nuevo. CANCELAR o el vencimiento descartan el registro de la memoria temporal. Si se desconecta el cable después de confirmar, consulta el banco antes de repetir la operación. Este modo usa el banco PA9 común, sin asignación manual de casilla.
+- `python enlace.py --recibir EXPORT/1234ABCD.pa9` permite revisar un PA9 del Mac en la pantalla durante 90 segundos. Se puede deslizar para consultar sus cuatro páginas. GUARDAR lo incorpora al banco PA9 solo si es nuevo. CANCELAR o el vencimiento descartan el registro de la memoria temporal. Si se desconecta el cable después de confirmar, consulta el banco antes de repetir la operación. Este modo usa el banco PA9 común, sin asignación manual de casilla.
 - `python enlace.py --diagnostico` muestra los puertos serie USB y busca marcadores de compatibilidad en el proyecto opcional ~/Documents/pokeldn. Usa --host para otra carpeta. No ejecuta ese proyecto ni prueba su radio. El número de puertos tampoco identifica por sí mismo una segunda placa. Si falta la carpeta, las pruebas USB de Crystal siguen funcionando.
 - `python enlace.py` conserva la exportación de V2.0. La carga por lotes con cargar.py sigue siendo directa y no tiene revisión táctil individual.
 

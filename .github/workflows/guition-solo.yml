@@ -1,7 +1,7 @@
 name: L2 GUITION SOLO
 on:
   push:
-    branches: [l2-guition-solo-v2.2.0]
+    branches: [l2-guition-solo-v2.3.0]
     paths: ['PokemonLink3D/L2-Guition-Solo/**','.github/workflows/guition-solo.yml']
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
       - run: |
           cd PokemonLink3D/L2-Guition-Solo
           python atlas17.py
-          python -m py_compile banco22.py enlace.py sd.py cargar.py solo.py backup.py roundtrip.py link.py switch.py za_check.py
+          python -m py_compile wifi.py banco22.py enlace.py sd.py cargar.py solo.py backup.py roundtrip.py link.py switch.py za_check.py
           bash -n actualizar.sh
           bash -n actualizar_rapido.sh
           sh tests/run.sh
@@ -38,7 +38,7 @@ jobs:
           sha256sum *.bin *.elf >SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Crystal-2.2.0-firmware-only
+          name: Crystal-2.3.0-firmware-only
           path: PokemonLink3D/L2-Guition-Solo/dist/
           if-no-files-found: error
 
