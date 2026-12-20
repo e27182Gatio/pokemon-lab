@@ -1,8 +1,17 @@
-# Pokémon Link Crystal 2.0.0
+# Pokémon Link Crystal 2.1.0
 
 Guition JC2432W328 de 320 × 240 con ESP32 clásico. La rama contiene firmware y pruebas. El arte privado se entrega solo en el paquete personal. El artefacto de GitHub Actions contiene un binario de compilación, sin los recursos ni el instalador. Utiliza el ZIP completo para instalar.
 
-## Desde V1.9 por USB
+## Novedades de la V2.1
+
+Cierra el monitor serie y ejecuta primero `source .venv/bin/activate` desde el ZIP extraído después de actualizar. La placa continúa con Crystal y el puerto serie a 115200. La radio sigue en modo de exploración pasiva. Ninguna de estas pruebas requiere una consola ni un código de intercambio.
+
+- `python enlace.py --prueba` exporta un PA9 y lo devuelve a la RAM de la Guition para compararlo byte por byte con la microSD. En la Guition elige INTERCAMBIO, selecciona el PA9 y toca DETALLES. Pulsa Enter en el Mac cuando veas COPIA USB LISTA. El resultado esperado es Ida y vuelta USB idéntica. El original permanece en su caja.
+- `python enlace.py --recibir EXPORT/90ED6108.pa9` permite revisar un PA9 del Mac en la pantalla durante 90 segundos. Se puede deslizar para consultar sus cuatro páginas. GUARDAR lo incorpora al banco PA9 solo si es nuevo. CANCELAR o el vencimiento descartan el registro de la memoria temporal. Si se desconecta el cable después de confirmar, consulta el banco antes de repetir la operación. Este modo usa el banco PA9 común, sin asignación manual de casilla.
+- `python enlace.py --diagnostico` muestra los puertos serie USB y busca marcadores de compatibilidad en el proyecto opcional ~/Documents/pokeldn. Usa --host para otra carpeta. No ejecuta ese proyecto ni prueba su radio. El número de puertos tampoco identifica por sí mismo una segunda placa. Si falta la carpeta, las pruebas USB de Crystal siguen funcionando.
+- `python enlace.py` conserva la exportación de V2.0. La carga por lotes con cargar.py sigue siendo directa y no tiene revisión táctil individual.
+
+## Desde V2.0 por USB
 
 1. Deja la microSD montada. Conserva una copia de tus PA9. Cierra miniterm con Ctrl+] y los otros monitores serie.
 2. Descomprime el ZIP completo. En la carpeta de VS Code ejecuta `bash actualizar_rapido.sh`. El puerto por defecto es /dev/cu.usbserial-110. Si cambió, añade la ruta del puerto al comando. Se necesita python3 con Internet para instalar las dependencias.

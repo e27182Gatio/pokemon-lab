@@ -84,10 +84,10 @@ static void data(){
  }
  if(m.form||m.egg){m.t1=m.t2=0;}
 }
-static bool select(bool z){
+static bool select(bool z,bool staged=false){
  mon=Mon{};auto&m=mon;m.za=z;
  if(z){
-  if(!lib19::read9(lib19::pick))return false;
+  if(!staged&&!lib19::read9(lib19::pick))return false;
   auto&p=files17::item;auto b=p.bytes;
   m.id=p.z.species;m.level=p.z.level;m.form=p.z.form;m.egg=p.z.egg;m.shiny=p.z.shiny;m.crc=p.raw;
   m.pid=u32(b+28);m.ot=u32(b+12);m.xp=u32(b+16);m.nature=b[32];m.ability=u16(b+20);
@@ -111,7 +111,7 @@ static bool select(bool z){
    if(order[i]=='M'){m.ability=b[7]>>7;m.location=b[1];m.origin=(u16(b+2)>>7)&15;}
   }
  }
- data();remember(m.egg||m.form?0:m.d,m.shiny);return true;
+ data();if(!staged)remember(m.egg||m.form?0:m.d,m.shiny);return true;
 }
 static void begin(bool za){
  if(!select(za)){view=za?13:0;return;}
@@ -165,7 +165,8 @@ static void detail(){
   }
   sendBand(y,40);
  }
- bottom14("VOLVER","INTERCAMBIO",m.za?"JUEGOS":"COPIAR");
+ if(view==18)bottom14("CANCELAR","USB > PA9","GUARDAR");
+ else bottom14("VOLVER","INTERCAMBIO",m.za?"JUEGOS":"COPIAR");
 }
 static const char*gameNames[]={"ROJO FUEGO / VERDE HOJA","RUBI / ZAFIRO / ESMERALDA","LET'S GO PIKACHU / EEVEE","ESPADA / ESCUDO","DIAMANTE B. / PERLA R.","LEYENDAS ARCEUS","ESCARLATA / PURPURA","LEYENDAS Z-A"};
 static const char*formats[]={"PK3","PK3","PB7","PK8","PB8","PA8","PK9","PA9"};
@@ -186,14 +187,14 @@ static void menu(bool welcome){
   if(!y)txt(23,13,MINT,2,"POKEMON LINK CRYSTAL");
   if(welcome){
    if(d)portrait(104,51,y,40,d,lastArt>>16);
-   else if(y==80)txt(75,14,FG,2,"CRYSTAL  2.0");
+   else if(y==80)txt(75,14,FG,2,"CRYSTAL  2.1");
    if(y==160)txt(93,16,GOLD,1,loaded?"TOCA PARA COMENZAR":"FALTAN RECURSOS SD");
-   if(y==200)txt(91,12,MUTED,1,loaded?"GUITION    V2.0.0":"python sd.py cristal");
+   if(y==200)txt(91,12,MUTED,1,loaded?"GUITION    V2.1.0":"python sd.py cristal");
   }else{
    if(d)portrait(17,60,y,40,d,lastArt>>16);
    else if(y==80)txt(24,6,MINT,2,"CRYSTAL");
    if(y==160){char b[24];snprintf(b,sizeof b,"N.%03u  %s",d,(lastArt>>16)?"* SHINY":"");txt(23,23,GOLD,1,d?b:"POKEMON LINK");}
-   if(y==200)txt(29,13,MUTED,1,"V2.0.0");
+   if(y==200)txt(29,13,MUTED,1,"V2.1.0");
    for(int i=0;i<6;i++){
     int t=39+i*32-y;
     canvas.drawRect(141,t,169,30,MINT);canvas.fillTriangle(149,t+10,149,t+20,155,t+15,GOLD);

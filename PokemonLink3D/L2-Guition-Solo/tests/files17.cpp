@@ -63,7 +63,7 @@ void icon(int,int,Pokemon&,int,int){}
 const char* nameOf(uint16_t){return "TEST";}
 int dex(uint16_t i){return i;}
 void yield(){}
-int millis(){return 1;}
+static unsigned now21=1;int millis(){return now21;}
 struct {void println(const char*s){puts(s);}template<class...Args>void printf(const char*f,Args...a){std::printf(f,a...);}}Serial;
 #include "files17.h"
 #include "usb18.h"
@@ -77,6 +77,7 @@ static int stage15=0;
 struct{unsigned getUInt(const char*,unsigned v){return v;}void putUInt(const char*,unsigned){}}prefs;
 static const char*nature_names[25]={};
 #include "crystal20.h"
+#include "bridge21.h"
 static void test20(){
  using namespace crystal;
  for(auto&str:nature_names)str="TEST";
@@ -137,7 +138,13 @@ int main(int argc,char**argv){
  }
  std::string cmd;
  while(std::getline(std::cin,cmd)){
-  if(cmd=="PICK20"){
+  if(cmd=="HELLO"){active=true;puts("OK HELLO");}
+  else if(cmd=="ACCEPT"||cmd=="DECLINE"){
+    assert(view==18);now21+=900;bridge21::draw();bridge21::tap(cmd=="ACCEPT"?260:12,217,0,0,100);bridge21::draw();puts("OK");
+  }else if(cmd=="WAIT"){now21+=91000;bridge21::tick(now21);puts("OK");}
+  else if(cmd=="COUNT"){printf("COUNT %d\n",int(card.size()));}
+  else if(bridge21::command(cmd.c_str())){}
+  else if(cmd=="PICK20"){
    active=false;lib19::za(0);lib19::pick=0;crystal::begin(true);assert(view==14);
    crystal::gesture(159,225,0,0,35);assert(view==17);puts("OK PICK");
   }else if(cmd=="CLOSE20"){view=12;puts("OK CLOSE");}

@@ -1,7 +1,7 @@
 name: L2 GUITION SOLO
 on:
   push:
-    branches: [l2-guition-solo-v2.0.0]
+    branches: [l2-guition-solo-v2.1.0]
     paths: ['PokemonLink3D/L2-Guition-Solo/**','.github/workflows/guition-solo.yml']
 permissions:
   contents: read
@@ -38,6 +38,6 @@ jobs:
           sha256sum *.bin *.elf >SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Crystal-2.0.0-firmware-only
+          name: Crystal-2.1.0-firmware-only
           path: PokemonLink3D/L2-Guition-Solo/dist/
           if-no-files-found: error

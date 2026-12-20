@@ -201,6 +201,7 @@ static void colors(){
 #include "usb18.h"
 #include "library19.h"
 #include "crystal20.h"
+#include "bridge21.h"
 static void drawBox(){
  if(!canvas.getBuffer())return;
  static int lastView=-1,lastCard=-1;
@@ -217,6 +218,7 @@ static void drawBox(){
   if(lastCard!=view)crystal::begin(view==14);
  }
  lastCard=view;
+ if(view==18||view==19){bridge21::draw();return;}
  if(view==12||view==1||view>=14){crystal::draw();return;}
  if(view==0||view==13){lib19::grid(view==13);return;}
  if(view==10||view==11){files17::draw();return;}
@@ -228,7 +230,7 @@ static void drawBox(){
   lcd.setTextSize(1);lcd.setTextColor(FG);lcd.setCursor(60,115);lcd.print("Toca el centro de la cruz amarilla");
   int x=phase?297:22;lcd.drawFastHLine(x-15,22,31,GOLD);lcd.drawFastVLine(x,7,31,GOLD);return;
  }
- snprintf(b,sizeof b,"V2.0.0 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,8,MINT,2,b);
+ snprintf(b,sizeof b,"V2.1.0 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,8,MINT,2,b);
  txt(237,10,MUTED,1,touch?(orient<0?"SIN CALIBRAR":"TACTIL OK"):"SOLO BOOT");
  sendBand(0,32);
  auto&r=st.slots[selected];Pokemon m{};
@@ -320,7 +322,8 @@ static void tap(int x,int y,int dx=0,int dy=0,unsigned duration=0){
   if(x<0||x>=320||y<0||y>=240)return;
   int k=min(2,x/106);
   if(!mounted)return;
-  if(view==0||view==1||view>=12)crystal::gesture(x,y,dx,dy,duration);
+  if(view==18||view==19)bridge21::tap(x,y,dx,dy,duration);
+  else if(view==0||view==1||view>=12)crystal::gesture(x,y,dx,dy,duration);
   else if(abs(dx)>32||abs(dy)>32)return;
   else if(view==10&&y<40&&x>=160)lib19::za(0);
   else if(view==10&&y>=200&&!k)view=12;
@@ -364,7 +367,7 @@ static void pollPanel(uint32_t now){
  static uint32_t poll=0,press=0,change=0;static int prev=HIGH,stable=HIGH;static bool held=false;
  int key=digitalRead(0);if(prev!=key){change=now;prev=key;}
  if(now-change>40&&stable!=key){stable=key;if(!key)press=now;
- else if(ready){
+ else if(ready&&!bridge21::waiting()){
   if(view==9)radio16::tapRadio(now-press>=650?0:2,210);
   else if(now-press>=4000&&view==0&&!linked15){moving=-1;view=9;}
   else if(now-press>=2200&&view==0){
@@ -418,7 +421,7 @@ void setup(){
   int c=prefs.getUChar("color",0);inv=c&1;bgr=(c>>1)&1;
   orient=prefs.getUChar("orient",255);if(orient>7)orient=-1;
  }
- colors();probeSD();if(mounted)usb18::recover();Serial.printf("V2.0.0 TOUCH=%d %s\n",touch,card);
+ colors();probeSD();if(mounted)usb18::recover();Serial.printf("V2.1.0 TOUCH=%d %s\n",touch,card);
  
  pinMode(27,OUTPUT);digitalWrite(27,HIGH);
  for(int i=0;i<SLOTS;i++)if(box.state.slots[i].len){selected=i;break;}
@@ -438,11 +441,13 @@ void loop(){
   if(t>=420)crystal::anim=0;
   if(lift!=crystal::bounce){crystal::bounce=lift;drawBox();}
  }
+ bridge21::tick(now);
  radio16::tick();
  while(Serial.available())if(auto s=hostLine.feed(Serial.read(),millis())){
   if(!strcmp(s,"CRYSTAL INFO")){
-   Serial.printf("OK CRYSTAL chip=%s flash=%u ram=%u psram=%u assets=%u radio=PASSIVE ldn=0\n",ESP.getChipModel(),unsigned(ESP.getFlashChipSize()),unsigned(ESP.getFreeHeap()),unsigned(ESP.getPsramSize()),unsigned(crystal::loaded));continue;
+   Serial.printf("OK CRYSTAL chip=%s flash=%u ram=%u psram=%u assets=%u radio=PASSIVE ldn=0 bridge=21\n",ESP.getChipModel(),unsigned(ESP.getFlashChipSize()),unsigned(ESP.getFreeHeap()),unsigned(ESP.getPsramSize()),unsigned(crystal::loaded));continue;
   }
+  if((bridge21::waiting()||!strncmp(s,"BRIDGE ",7))&&bridge21::command(s))continue;
   if(crystal::export9(s))continue;
   if(!strncmp(s,"FS18 ",5)){
    if(!mounted||active||linked15||radio16::phase==radio16::Running)Serial.println("ERR BUSY_OR_SD");
@@ -492,7 +497,7 @@ void loop(){
    executeTransfer(selected);drawBox();
    Serial.println(!strncmp(notice,"Copiado",7)?"OK COPY":"ERR COPY");continue;
   }
-  if(!strcmp(s,"VERSION")){Serial.printf("OK VERSION 2.0.0 bank=%d storage=%s sd=%d touch=%d orient=%d\n",bank,bank?"SD":"NVS",mounted,touch,orient);continue;}
+  if(!strcmp(s,"VERSION")){Serial.printf("OK VERSION 2.1.0 bank=%d storage=%s sd=%d touch=%d orient=%d\n",bank,bank?"SD":"NVS",mounted,touch,orient);continue;}
   if(!strcmp(s,"CALIBRATE")&&!active&&ready&&touch){settings(2);drawBox();Serial.println("OK CALIBRATE");continue;}
   if(!strcmp(s,"DEVICE")){Serial.println(ready?"OK GUITION SOLO 1":"ERR NVS");continue;}
   if(!strcmp(s,"SDTEST")){

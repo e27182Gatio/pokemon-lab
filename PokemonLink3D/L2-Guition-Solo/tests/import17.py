@@ -93,3 +93,22 @@ check("CRYSTAL OFFER","ERR SELECT_PA9")
 port.p.stdin.close()
 assert port.p.wait()==0
 print("PASS V2 PA9 host export, exact match, repeat, closed view")
+port=Port()
+with tempfile.TemporaryDirectory() as t:
+    file=pathlib.Path(t)/"sample.pa9"
+    data=bytearray(328)
+    struct.pack_into("<HH",data,6,158,158)
+    file.write_bytes(data)
+    for key,status,n in [('DECLINE','CANCELLED',0),('WAIT','TIMEOUT',0),('ACCEPT','STORED',1),('ACCEPT','DUPLICATE',1)]:
+        crc=enlace.stage(port,file)
+        check('BRIDGE STATUS','OK BRIDGE PENDING '+crc)
+        check('CRYSTAL OFFER','ERR REVIEW_PENDING')
+        check(key,'OK')
+        check('BRIDGE STATUS','OK BRIDGE '+status+' '+crc)
+        check('COUNT','COUNT '+str(n))
+    check('PICK20','OK PICK')
+    assert enlace.stage(port,enlace.receive(port,pathlib.Path(t)),True)==crc
+    check('COUNT','COUNT 1')
+port.p.stdin.close()
+assert port.p.wait()==0
+print("PASS 2.1 review, cancel, timeout, stored, duplicate and exact USB loopback")
