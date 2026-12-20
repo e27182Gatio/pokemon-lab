@@ -230,7 +230,7 @@ static void drawBox(){
   lcd.setTextSize(1);lcd.setTextColor(FG);lcd.setCursor(60,115);lcd.print("Toca el centro de la cruz amarilla");
   int x=phase?297:22;lcd.drawFastHLine(x-15,22,31,GOLD);lcd.drawFastVLine(x,7,31,GOLD);return;
  }
- snprintf(b,sizeof b,"V2.1.0 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,8,MINT,2,b);
+ snprintf(b,sizeof b,"V2.2.0 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,8,MINT,2,b);
  txt(237,10,MUTED,1,touch?(orient<0?"SIN CALIBRAR":"TACTIL OK"):"SOLO BOOT");
  sendBand(0,32);
  auto&r=st.slots[selected];Pokemon m{};
@@ -421,7 +421,7 @@ void setup(){
   int c=prefs.getUChar("color",0);inv=c&1;bgr=(c>>1)&1;
   orient=prefs.getUChar("orient",255);if(orient>7)orient=-1;
  }
- colors();probeSD();if(mounted)usb18::recover();Serial.printf("V2.1.0 TOUCH=%d %s\n",touch,card);
+ colors();probeSD();if(mounted)usb18::recover();Serial.printf("V2.2.0 TOUCH=%d %s\n",touch,card);
  
  pinMode(27,OUTPUT);digitalWrite(27,HIGH);
  for(int i=0;i<SLOTS;i++)if(box.state.slots[i].len){selected=i;break;}
@@ -445,7 +445,7 @@ void loop(){
  radio16::tick();
  while(Serial.available())if(auto s=hostLine.feed(Serial.read(),millis())){
   if(!strcmp(s,"CRYSTAL INFO")){
-   Serial.printf("OK CRYSTAL chip=%s flash=%u ram=%u psram=%u assets=%u radio=PASSIVE ldn=0 bridge=21\n",ESP.getChipModel(),unsigned(ESP.getFlashChipSize()),unsigned(ESP.getFreeHeap()),unsigned(ESP.getPsramSize()),unsigned(crystal::loaded));continue;
+   Serial.printf("OK CRYSTAL chip=%s flash=%u ram=%u psram=%u assets=%u radio=PASSIVE ldn=0 bridge=22\n",ESP.getChipModel(),unsigned(ESP.getFlashChipSize()),unsigned(ESP.getFreeHeap()),unsigned(ESP.getPsramSize()),unsigned(crystal::loaded));continue;
   }
   if((bridge21::waiting()||!strncmp(s,"BRIDGE ",7))&&bridge21::command(s))continue;
   if(crystal::export9(s))continue;
@@ -455,6 +455,7 @@ void loop(){
    continue;
   }
   if(usb18::busy){Serial.println("ERR USB_BUSY");continue;}
+  if(!strncmp(s,"PROBE22 ",8)){radio16::probe(s+8);continue;}
   if(!strcmp(s,"RADIO")){radio16::report();continue;}
   if(!strcmp(s,"RADIO STOP")){
    if(radio16::phase==radio16::Running){radio16::finish(radio16::Cancelled);drawBox();}
@@ -497,7 +498,7 @@ void loop(){
    executeTransfer(selected);drawBox();
    Serial.println(!strncmp(notice,"Copiado",7)?"OK COPY":"ERR COPY");continue;
   }
-  if(!strcmp(s,"VERSION")){Serial.printf("OK VERSION 2.1.0 bank=%d storage=%s sd=%d touch=%d orient=%d\n",bank,bank?"SD":"NVS",mounted,touch,orient);continue;}
+  if(!strcmp(s,"VERSION")){Serial.printf("OK VERSION 2.2.0 bank=%d storage=%s sd=%d touch=%d orient=%d\n",bank,bank?"SD":"NVS",mounted,touch,orient);continue;}
   if(!strcmp(s,"CALIBRATE")&&!active&&ready&&touch){settings(2);drawBox();Serial.println("OK CALIBRATE");continue;}
   if(!strcmp(s,"DEVICE")){Serial.println(ready?"OK GUITION SOLO 1":"ERR NVS");continue;}
   if(!strcmp(s,"SDTEST")){

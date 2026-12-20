@@ -1,7 +1,7 @@
 name: L2 GUITION SOLO
 on:
   push:
-    branches: [l2-guition-solo-v2.1.0]
+    branches: [l2-guition-solo-v2.2.0]
     paths: ['PokemonLink3D/L2-Guition-Solo/**','.github/workflows/guition-solo.yml']
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
       - run: |
           cd PokemonLink3D/L2-Guition-Solo
           python atlas17.py
-          python -m py_compile enlace.py sd.py cargar.py solo.py backup.py roundtrip.py link.py switch.py za_check.py
+          python -m py_compile banco22.py enlace.py sd.py cargar.py solo.py backup.py roundtrip.py link.py switch.py za_check.py
           bash -n actualizar.sh
           bash -n actualizar_rapido.sh
           sh tests/run.sh
@@ -38,6 +38,24 @@ jobs:
           sha256sum *.bin *.elf >SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Crystal-2.1.0-firmware-only
+          name: Crystal-2.2.0-firmware-only
           path: PokemonLink3D/L2-Guition-Solo/dist/
           if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pyserial==3.5
+      - name: Windows diagnostic smoke test
+        shell: cmd
+        working-directory: PokemonLink3D/L2-Guition-Solo
+        run: |
+          call diagnostico_windows.cmd ci
+          if errorlevel 1 exit /b 1
+          if not exist Crystal-Windows.txt exit /b 1
+          python enlace.py --help
+          python tests/test_banco22.py

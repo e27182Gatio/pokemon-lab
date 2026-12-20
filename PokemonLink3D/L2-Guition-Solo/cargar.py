@@ -84,7 +84,7 @@ def main():
         time.sleep(3)
         port.reset_input_buffer()
         version=query(port,"VERSION","OK VERSION ")
-        if version.split()[2]!="2.1.0":raise RuntimeError("Instala V2.1.0")
+        if version.split()[2]!="2.2.0":raise RuntimeError("Instala V2.2.0")
         bank=a.caja if a.caja is not None else 0
         if (bank or any(ext==".pa9" for _,ext,_ in entries)) and "sd=1" not in version.split():
             raise RuntimeError("Se requiere la microSD montada")

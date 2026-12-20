@@ -1,8 +1,26 @@
-# Pokémon Link Crystal 2.1.0
+# Pokémon Link Crystal 2.2.0
 
 Guition JC2432W328 de 320 × 240 con ESP32 clásico. La rama contiene firmware y pruebas. El arte privado se entrega solo en el paquete personal. El artefacto de GitHub Actions contiene un binario de compilación, sin los recursos ni el instalador. Utiliza el ZIP completo para instalar.
 
-## Novedades de la V2.1
+## V2.2 — Windows y medición de USB con la radio activa
+
+El inventario de Windows se puede ejecutar antes de actualizar, sin conectar la Guition. Descomprime todo y haz doble clic en diagnostico_windows.cmd. Guarda Crystal-Windows.txt en la misma carpeta. No requiere Python, no instala controladores ni enumera redes cercanas. La columna activo muestra el estado informado por Windows, no la compatibilidad. El puente USB 1A86:7523 de la Guition es serie. No cuenta como Wi-Fi. Los equipos PCI/PCIe no son adaptadores USB. El estado de ldnd.exe solo indica si el archivo se encuentra en la ubicación habitual.
+
+Según https://github.com/Decryptu/pokeldn/blob/main/docs/hardware_adapters.md la alternativa de Windows con ldnd usa un adaptador Wi-Fi USB externo. El proyecto informa pruebas sin conexión y no confirma una consola comercial para ese backend. No cambies el controlador de tu conexión habitual.
+
+Actualiza desde el Mac como se indica abajo. Para medir la convivencia de Crystal y el barrido Wi-Fi, cierra miniterm, activa el entorno y ejecuta `python enlace.py --banco 5`. La pantalla cuenta respuestas USB durante cada barrido. El CSV local incluye respuestas completas, tiempo de ida y vuelta en ms, RAM interna y distribución por canal. Solo se cuentan las respuestas recibidas mientras se está midiendo. Si se interrumpe la prueba se conservan las filas completas. Un campo USB alto no demuestra compatibilidad LDN. Mantén la placa conectada sin tocarla durante la prueba.
+
+Para ejecutar la misma medición en Windows con Python 3.10 o posterior y la V2.2 instalada, abre PowerShell en la carpeta y ejecuta:
+
+```powershell
+py -3 -m venv .venv-win
+.\.venv-win\Scripts\python.exe -m pip install pyserial==3.5
+.\.venv-win\Scripts\python.exe enlace.py --banco 5
+```
+
+Si hay varios puentes serie, agrega --puerto COM3 sustituyendo COM3 por el puerto real. La detección busca un único puente 1A86:7523. El controlador de Crystal siempre se comprueba mediante VERSION antes de medir. Para usar la función de envío USB en otro computador, copia el PA9 allí por separado. Los informes de diagnóstico no contienen PA9.
+
+## Funciones de la V2.1
 
 Cierra el monitor serie y ejecuta primero `source .venv/bin/activate` desde el ZIP extraído después de actualizar. La placa continúa con Crystal y el puerto serie a 115200. La radio sigue en modo de exploración pasiva. Ninguna de estas pruebas requiere una consola ni un código de intercambio.
 
@@ -11,7 +29,7 @@ Cierra el monitor serie y ejecuta primero `source .venv/bin/activate` desde el Z
 - `python enlace.py --diagnostico` muestra los puertos serie USB y busca marcadores de compatibilidad en el proyecto opcional ~/Documents/pokeldn. Usa --host para otra carpeta. No ejecuta ese proyecto ni prueba su radio. El número de puertos tampoco identifica por sí mismo una segunda placa. Si falta la carpeta, las pruebas USB de Crystal siguen funcionando.
 - `python enlace.py` conserva la exportación de V2.0. La carga por lotes con cargar.py sigue siendo directa y no tiene revisión táctil individual.
 
-## Desde V2.0 por USB
+## Desde V2.1 por USB
 
 1. Deja la microSD montada. Conserva una copia de tus PA9. Cierra miniterm con Ctrl+] y los otros monitores serie.
 2. Descomprime el ZIP completo. En la carpeta de VS Code ejecuta `bash actualizar_rapido.sh`. El puerto por defecto es /dev/cu.usbserial-110. Si cambió, añade la ruta del puerto al comando. Se necesita python3 con Internet para instalar las dependencias.

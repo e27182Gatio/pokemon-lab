@@ -84,20 +84,27 @@ def inspect_host(host,port):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--puerto',default='/dev/cu.usbserial-110')
+    p.add_argument('--puerto',help='Puerto de la placa, por ejemplo COM3')
     p.add_argument('--destino',type=Path,default=Path('EXPORT'))
     modes=p.add_mutually_exclusive_group()
     modes.add_argument('--prueba',action='store_true',help='Ida y vuelta sin escritura en la SD')
     modes.add_argument('--recibir',type=Path,help='Enviar un PA9 al banco tras confirmación táctil')
     p.add_argument('--host',type=Path,default=Path.home()/'Documents/pokeldn')
     modes.add_argument('--diagnostico',action='store_true',help='Comprobar USB, firmware, RAM y radio pasiva')
+    modes.add_argument('--banco',type=int,choices=range(1,21),metavar='N',help='1 a 20 barridos con eco USB y CSV')
     args=p.parse_args()
+    from banco22 import port_name,measure
+    args.puerto=port_name(args.puerto)
     with serial.Serial(args.puerto,115200,timeout=1,write_timeout=3) as port:
         time.sleep(3)
         port.reset_input_buffer()
         v=query(port,'VERSION','OK VERSION ')
-        if v.split()[2]!='2.1.0' or 'sd=1' not in v.split():
-            raise RuntimeError('Necesitas V2.1.0 y la microSD montada.')
+        if v.split()[2]!='2.2.0' or 'sd=1' not in v.split():
+            raise RuntimeError('Necesitas V2.2.0 y la microSD montada.')
+        if args.banco:
+            print(query(port,'CRYSTAL INFO','OK CRYSTAL '))
+            measure(port,args.banco)
+            return
         if args.diagnostico:
             print(v)
             inspect_host(args.host,args.puerto)
@@ -119,10 +126,10 @@ def main():
         print('En la Guition toca INTERCAMBIO, selecciona un PA9 y abre DETALLES.')
         input('Cuando veas COPIA USB LISTA, pulsa Enter aquí. ')
         dest=receive(port,args.destino)
-        print('Copia verificada en el Mac',dest)
+        print('Copia verificada en el equipo',dest)
         if args.prueba:
             print('Ida y vuelta USB idéntica, CRC32',stage(port,dest,True))
         print('El original sigue en la tarjeta. No se contactó con la Switch.')
 if __name__=='__main__':
     try:main()
-    except (RuntimeError,ValueError,OSError) as e:raise SystemExit(str(e))
+    except (RuntimeError,ValueError,OSError,KeyError) as e:raise SystemExit(str(e))

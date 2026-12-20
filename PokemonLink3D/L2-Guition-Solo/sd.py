@@ -56,8 +56,8 @@ def main():
         time.sleep(3)
         port.reset_input_buffer()
         v=query(port,'VERSION','OK VERSION ').split()
-        if v[2]!='2.1.0' or 'sd=1' not in v:
-            raise RuntimeError("Se requiere V2.1.0 con microSD montada")
+        if v[2]!='2.2.0' or 'sd=1' not in v:
+            raise RuntimeError("Se requiere V2.2.0 con microSD montada")
         query(port,'FS18 CANCEL','OK CANCEL')
         if a.accion=='cristal':
             root=Path(__file__).resolve().parent

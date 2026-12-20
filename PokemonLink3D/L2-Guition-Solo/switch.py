@@ -1,4 +1,4 @@
-"""Switch Link 2.1.0. Local USB, optional external Legends Z-A host."""
+"""Switch Link 2.2.0. Local USB, optional external Legends Z-A host."""
 import argparse
 import contextlib
 import datetime
@@ -50,7 +50,7 @@ def request(port, command, *prefixes):
             raise RuntimeError(line)
         if line.startswith(prefixes):
             return line
-    raise TimeoutError(f"Sin respuesta a {command.split()[0]}. Revisa el puerto y la V2.1.0.")
+    raise TimeoutError(f"Sin respuesta a {command.split()[0]}. Revisa el puerto y la V2.2.0.")
 
 
 def state(port, n):
@@ -64,8 +64,8 @@ def board(device):
         time.sleep(3)
         port.reset_input_buffer()
         version = request(port, "VERSION", "OK VERSION ")
-        if version.split()[2] != "2.1.0":
-            raise RuntimeError("Instala Guition Solo 2.1.0")
+        if version.split()[2] != "2.2.0":
+            raise RuntimeError("Instala Guition Solo 2.2.0")
         print(version)
         try:
             yield port
@@ -119,7 +119,7 @@ def source(folder):
 
 
 def project(host):
-    py=host/".venv/bin/python"
+    py=host/(".venv/Scripts/python.exe" if os.name=="nt" else ".venv/bin/python")
     script=host/"bin/za_host.py"
     if not py.is_file() or not script.is_file():
         raise RuntimeError("Falta el proyecto externo PokeLDN con su .venv y bin/za_host.py")

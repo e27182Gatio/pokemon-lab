@@ -187,14 +187,14 @@ static void menu(bool welcome){
   if(!y)txt(23,13,MINT,2,"POKEMON LINK CRYSTAL");
   if(welcome){
    if(d)portrait(104,51,y,40,d,lastArt>>16);
-   else if(y==80)txt(75,14,FG,2,"CRYSTAL  2.1");
+   else if(y==80)txt(75,14,FG,2,"CRYSTAL  2.2");
    if(y==160)txt(93,16,GOLD,1,loaded?"TOCA PARA COMENZAR":"FALTAN RECURSOS SD");
-   if(y==200)txt(91,12,MUTED,1,loaded?"GUITION    V2.1.0":"python sd.py cristal");
+   if(y==200)txt(91,12,MUTED,1,loaded?"GUITION    V2.2.0":"python sd.py cristal");
   }else{
    if(d)portrait(17,60,y,40,d,lastArt>>16);
    else if(y==80)txt(24,6,MINT,2,"CRYSTAL");
    if(y==160){char b[24];snprintf(b,sizeof b,"N.%03u  %s",d,(lastArt>>16)?"* SHINY":"");txt(23,23,GOLD,1,d?b:"POKEMON LINK");}
-   if(y==200)txt(29,13,MUTED,1,"V2.1.0");
+   if(y==200)txt(29,13,MUTED,1,"V2.2.0");
    for(int i=0;i<6;i++){
     int t=39+i*32-y;
     canvas.drawRect(141,t,169,30,MINT);canvas.fillTriangle(149,t+10,149,t+20,155,t+15,GOLD);

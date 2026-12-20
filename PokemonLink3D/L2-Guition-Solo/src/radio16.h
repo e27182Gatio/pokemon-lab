@@ -18,6 +18,14 @@ static esp_err_t error=ESP_OK;
 static char logLabel[50]="";
 static uint32_t displayed=0;
 static unsigned runId=0;
+static uint32_t heap();
+static unsigned probes=0;
+static void probe(const char*data){
+ size_t n=strlen(data);
+ if(n!=72||strspn(data,"0123456789ABCDEF")!=n){Serial.printf("ERR PROBE\n");return;}
+ if(phase==Running)++probes;
+ Serial.printf("OK PROBE %s %u %u %u %u\n",data,runId,unsigned(phase==Running),unsigned(heap()),probes);
+}
 static bool detail=false;
 static uint32_t heap(){return heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);}
 static void completed(void*,esp_event_base_t,int32_t,void* arg){
@@ -68,7 +76,7 @@ static void finish(Phase target,const char* where="",esp_err_t code=ESP_OK){
 static void start(){
  if(phase==Running)return;
  if(initialized||powered||registered){finish(Failed,"Reinicia",ESP_ERR_INVALID_STATE);return;}
- ++runId;logLabel[0]=0;detail=false;
+ probes=0;++runId;logLabel[0]=0;detail=false;
  stats.begin(millis(),heap());phase=Running;result.store(0);
  step="Eventos";error=ESP_OK;
  static bool eventLoopReady=false;
@@ -155,7 +163,7 @@ static void draw(){
  txt(8,9,MINT,2,"RADIO 2.4 GHz");
  txt(202,12,powered?GOLD:MUTED,1,powered?"RX PASIVA":"RADIO APAGADA");sendBand(0,32);
  if(phase==Running){
-  txt(10,8,FG,2,"Escuchando...");sendBand(32,42);
+  snprintf(b,sizeof b,"Escucha   USB %u",probes);txt(10,8,FG,2,b);sendBand(32,42);
   canvas.fillRoundRect(10,8,298,11,5,PANEL);
   canvas.fillRoundRect(10+(stats.elapsed/6)%235,8,60,11,5,MINT);
   snprintf(b,sizeof b,"%lu ms   RAM libre %lu KiB",(unsigned long)stats.elapsed,(unsigned long)(heap()/1024));
@@ -165,7 +173,7 @@ static void draw(){
   bottom14("VOLVER","EN CURSO","DETENER");return;
  }
  if(phase==Finished&&!detail){
-  snprintf(b,sizeof b,"OK  %u AP   RAM %lu KiB    %lu ms",stats.visible,(unsigned long)(stats.after/1024),(unsigned long)stats.elapsed);
+  snprintf(b,sizeof b,"OK  %u AP   RAM %lu KiB  %lu ms  USB %u",stats.visible,(unsigned long)(stats.after/1024),(unsigned long)stats.elapsed,probes);
   txt(8,6,MINT,1,b);txt(8,26,FG,1,"AP / CANAL");
   if(stats.used)snprintf(b,sizeof b,"PICO %d dBm",stats.strongest);else strcpy(b,"SIN MUESTRAS");
   txt(169,26,GOLD,1,b);sendBand(32,42);

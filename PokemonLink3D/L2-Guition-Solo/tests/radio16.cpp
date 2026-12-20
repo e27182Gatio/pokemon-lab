@@ -82,7 +82,10 @@ static void done(int n,int status=0){
 }
 int main(){
  using namespace radio16;
- draw();start();draw();assert(busy);done(100);
+ draw();start();draw();assert(busy);
+ probe("00");assert(!probes);
+ probe(std::string(72,'B').c_str());assert(probes==1);
+ done(100);probe(std::string(72,'0').c_str());assert(probes==1);
  assert(phase==Finished&&stats.used==64&&stats.visible==100);
  assert(stats.strongest==-40&&stats.channel[5]==32&&stats.bar(5)==39);
  assert(stats.before==stats.after&&stats.low==130000);
