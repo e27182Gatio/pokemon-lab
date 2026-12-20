@@ -16,3 +16,6 @@ g++ -std=c++17 -fsanitize=undefined -fno-sanitize-recover=all -Isrc -I../L2-SIM-
 python tests/switch_test.py "${1:-$tmp/sample.pk3}"
 g++ -std=c++17 -fsanitize=undefined -fno-sanitize-recover=all -Isrc tests/radio16.cpp -o "$tmp/radio"
 "$tmp/radio"
+g++ -std=c++17 -fsanitize=undefined -fno-sanitize-recover=all -Isrc -I../L2-SIM-Dual/include tests/files17.cpp -o "$tmp/files"
+"$tmp/files" "${1:-$tmp/sample.pk3}"
+python tests/import17.py "$tmp/files"

@@ -1,18 +1,55 @@
-# Pokémon Link · Guition Solo 1.6.0
+# Pokémon Link · Guition Solo 1.7.0
 
-Firmware para JC2432W328 con ESP32 clásico y flash de 4 MiB. El diagnóstico se ejecuta en la radio de la Guition con alimentación USB o batería, sin Mac, PKHeX, otra placa ni conexión a Internet. Conserva las cajas PK3, la carpeta PL15, la calibración y las funciones anteriores. Esta versión mide la radio Wi-Fi. El intercambio autónomo con Nintendo Switch sigue pendiente. La función SWITCH LINK de la V1.5 permanece como opción externa independiente.
+Banco de archivos individuales para la Guition JC2432W328 con ESP32 clásico de 4 MiB. La importación desde microSD y la consulta del banco funcionan sin Mac, PKHeX ni conexión a Internet. Se conservan las funciones anteriores. La conexión autónoma con Nintendo Switch sigue pendiente.
 
-## Instalación en Mac desde 1.3.0, 1.4.0, 1.4.1 o 1.5.0
+## Desde la V1.6.0
 
-1. Guarda una copia de la microSD con la placa apagada si necesitas conservar también los archivos PA9, el historial y otros archivos de la tarjeta. Inserta la microSD, conecta la Guition y cierra el monitor serie con Ctrl+].
-2. Descomprime el ZIP en una carpeta nueva. Abre la carpeta que contiene firmware.bin en VS Code. Ejecuta en la terminal:
+1. Cierra el monitor serie con Ctrl+] y apaga la Guition. Haz una copia de la microSD si quieres conservar también las recepciones PA9 y los informes. Los instaladores automáticos respaldan los PK3. La copia de la flash no incluye la tarjeta.
+2. Descomprime el ZIP. **Copia** la carpeta PL17 a la raíz de la tarjeta. Debe quedar /PL17/ATLAS.BIN. Conserva la copia en el ZIP extraído para la comprobación de hashes. Son 772 imágenes de los 386 Pokémon de tercera generación. Sin el archivo o si falla el CRC de una imagen, la pantalla usa su número de Pokédex. Conserva PL12, PL15 y PL16.
+3. Crea la carpeta IMPORT en la raíz de la tarjeta si todavía no existe. Copia dentro los archivos de Pokémon ya descargados o exportados por PKHeX. Usa nombres sencillos y carpetas sin subniveles. En Mac, expulsa la tarjeta antes de retirarla. Vuelve a insertarla con la Guition apagada.
+4. Conecta la placa, abre la carpeta extraída en VS Code y ejecuta una sola de las opciones siguientes. Revisa los conteos y escribe INSTALAR si coinciden. Espera la verificación final antes de tocar la pantalla.
 
 ```bash
-bash actualizar.sh
+bash actualizar_rapido.sh
 ```
 
-3. Si cambió el puerto, usa `ls /dev/cu.*` y pasa el nombre completo como argumento de actualizar.sh. Se requiere python3 y conexión para instalar dependencias. El instalador crea .venv, comprueba hashes, exporta las nueve cajas, guarda los 4 MiB de flash y verifica el respaldo y la partición. La carpeta privada está en ~/Documents/PokemonLink-Backups/pre160-… El respaldo de flash no incluye la tarjeta.
-4. Si los conteos coinciden con tu inventario, escribe INSTALAR. Se actualiza únicamente la aplicación en 0x10000. No toques la pantalla hasta que termine de comparar las cajas. Si aparece una diferencia conserva ambos respaldos y evita escribir en la tarjeta.
+El modo rápido conserva la copia de PK3, comprueba la tabla de particiones y omite el respaldo completo de 4 MiB. Para crear también una imagen de la flash usa `bash actualizar.sh` en su lugar. Los dos modos conservan la tabla, escriben únicamente la aplicación en 0x10000 y comparan las nueve cajas antes y después. Admiten las versiones 1.3.0, 1.4.0, 1.4.1, 1.5.0 y 1.6.0. Si el puerto es distinto, indica su ruta después del nombre del script. Se necesita python3 y conexión para instalar las dependencias del actualizador. Respaldos en ~/Documents/PokemonLink-Backups/pre170-… Si hay diferencias detente y conserva ambas copias.
+
+## Archivos admitidos
+
+| Extensión | Bytes | Destino |
+|---|---:|---|
+| .pk3 | 80 o 100 | Primera posición libre de la caja seleccionada |
+| .ek3 | 80 o 100 | Misma caja, en formato interno de tercera generación |
+| .pa9 | 328 o 344 | Banco PA9 de Leyendas Z-A en /PL15/ |
+
+Extrae primero los archivos comprimidos. Esta versión procesa un Pokémon por archivo. No admite ROM, partidas .sav, textos Showdown, tarjetas de regalo, huevos de tercera generación ni formatos .pk8 o .pk9. Cambiar la extensión no convierte un Pokémon. Los juegos modernos comparten tamaños y campos, por lo que la extensión PA9 es una declaración de origen. La Guition comprueba tamaño, suma interna y campos básicos. Estas pruebas no certifican legalidad, procedencia, compatibilidad con HOME ni aceptación por el juego.
+
+Al importar un PK3 estándar de PKHeX se reorganiza la copia en el formato del banco. El CRC de destino puede diferir del archivo original. También se reconocen registros almacenados por la Guition. Si un .pk3 de 100 bytes tiene los últimos 20 bytes íntegramente a cero, se conserva como registro de caja de 80 bytes. Los PA9 se copian completos sin conversión, con nombre basado en su CRC y verificación por relectura. Los duplicados idénticos se detectan dentro de cada caja de tercera generación y en el banco PA9. No se elimina el archivo original.
+
+## Importar directamente desde la pantalla
+
+1. Elige la caja de destino en CAJAS. IN0 es memoria interna y SD1 a SD8 corresponden a la tarjeta.
+2. Toca ARCHIVOS → IMPORTAR SD. Verás cuatro archivos por página de /IMPORT. Usa SIGUIENTE o ANTERIOR.
+3. Toca un archivo para revisar la ficha y el CRC. Si el destino es correcto, toca IMPORTAR. VOLVER cancela. Una caja llena no desplaza a sus ocupantes.
+4. Para consultar Z-A, abre ARCHIVOS → BANCO PA9. La lista incluye también las recepciones de versiones anteriores en /PL15. Se muestra el identificador interno del juego, que puede diferir del número nacional, y el apodo en caracteres básicos. El símbolo * indica shiny. Los PA9 no aparecen en las nueve cajas PK3. Si un nombre no se lee desde la SD, usa un nombre corto sin tildes o la carga USB.
+
+## Cargar por USB desde el Mac
+
+Cierra el monitor serie. Desde la misma carpeta en VS Code usa el entorno creado por el instalador. Los ejemplos suponen una carpeta IMPORT en el Mac con los archivos que quieres cargar.
+
+```bash
+source .venv/bin/activate
+python cargar.py IMPORT --listar
+python cargar.py IMPORT --caja 3
+```
+
+El primer comando de Python enumera los candidatos sin abrir el puerto. El segundo muestra el destino y espera que escribas IMPORTAR. Para enviar solo un archivo usa `python cargar.py "Mi Pokemon.pk3" --caja 3` o `python cargar.py "Mi Pokemon.pa9"`. También puedes arrastrar los archivos a la terminal después de escribir python cargar.py y un espacio. Añade --puerto seguido de la ruta si no es /dev/cu.usbserial-110. El número de caja solo se aplica a PK3 y EK3. Una carga interrumpida conserva los archivos ya guardados. Corrige el error y repite el lote en el mismo banco.
+
+## Pruebas y alcance
+
+Se prueban las 24 permutaciones de PK3, EK3, archivos con relleno, el protocolo serie entre Python y C++, la detección de duplicados y la gestión de errores mediante una tarjeta simulada. Se usan muestras sintéticas para PA9. Los datos de estructura se contrastaron con [PKHeX](https://github.com/kwsch/PKHeX/tree/master/PKHeX.Core/PKM). El atlas se genera en GitHub Actions a partir del recurso de L2. Los archivos de usuario no se incluyen en el repositorio.
+
 
 ## Primera prueba autónoma
 
@@ -105,7 +142,7 @@ source .venv/bin/activate
 python switch.py preparar prueba01
 ```
 
-Espera a ver OK VERSION 1.6.0 antes de usar el táctil. Abrir el USB puede reiniciar la Guition. Entra en CAJAS, elige SD1, abre la ficha de un Pokémon y toca SWITCH LINK → LEYENDAS Z-A → PREPARAR. El Mac comprueba dos lecturas y guarda una copia en ~/Documents/PokemonLink-Sesiones/prueba01/origen.pk3, con plan.json e historial.jsonl. La selección previa se conserva en su caja. Elige un nombre nuevo para cada intento. Para otro puerto usa por ejemplo python switch.py --port /dev/cu.usbserial-110 preparar prueba02.
+Espera a ver OK VERSION 1.7.0 antes de usar el táctil. Abrir el USB puede reiniciar la Guition. Entra en CAJAS, elige SD1, abre la ficha de un Pokémon y toca SWITCH LINK → LEYENDAS Z-A → PREPARAR. El Mac comprueba dos lecturas y guarda una copia en ~/Documents/PokemonLink-Sesiones/prueba01/origen.pk3, con plan.json e historial.jsonl. La selección previa se conserva en su caja. Elige un nombre nuevo para cada intento. Para otro puerto usa por ejemplo python switch.py --port /dev/cu.usbserial-110 preparar prueba02.
 
 Esta prueba termina al mostrar PREPARADO. No abre ninguna conexión con la consola. Puedes practicar con un ejemplar de simulación, pero para probar un intercambio real comienza una sesión nueva con un Pokémon propio compatible con el juego. La opción ROJO F. / VERDE H. guarda la selección FRLG. Sigue la sección de link.py para formar el equipo de dos.
 
@@ -133,7 +170,7 @@ python switch.py za prueba01 --radio /dev/cu.PUERTO_RADIO
 1. Revisa la oferta. El intercambio cambia la partida y puede ser irreversible. Escribe INTERCAMBIAR solo cuando quieras iniciar una sesión real. La salida del host aparece en Terminal.
 2. Espera a RADIO_EN_ESPERA. En Z-A elige intercambio en conexión local. Usa el código de ocho cifras mostrado por el Mac. Comprueba el nombre de la otra parte y ambos Pokémon en pantalla antes de aceptar. No inicies un segundo intercambio en esa sesión.
 3. La Guition muestra el estado que informa el proceso externo. USB ACTIVO indica comunicación con el Mac. CONSOLA_CONECTADA indica que una consola se unió, sin confirmar que se intercambiaron Pokémon. El host tiene un plazo de cinco minutos y solicita cerrar al volver a las cajas. No desconectes las placas durante la animación.
-4. El Mac conserva recibido.pa9. Solo si el juego confirma el resultado escribe RECIBIDO. La Guition verifica el CRC y relee el archivo en la SD. Los PA9 se guardan en /PL15/<CRC>.PA9, fuera de las nueve cajas PK3. En esta versión se consultan como archivos y por historial desde el Mac. No retires la microSD con la placa encendida.
+4. El Mac conserva recibido.pa9. Solo si el juego confirma el resultado escribe RECIBIDO. La Guition verifica el CRC y relee el archivo en la SD. Los PA9 se guardan en /PL15/<CRC>.PA9, fuera de las nueve cajas PK3. Puedes verlos en ARCHIVOS → BANCO PA9. No retires la microSD con la placa encendida.
 5. Si la SD falló después de recibir el archivo, usa python switch.py guardar prueba01 para repetir únicamente el archivado de una recepción registrada. Nunca repitas el intercambio para recuperar un archivo. Si la sesión terminó de forma inesperada comprueba primero el juego y el directorio de sesión. El archivo intento protege frente a repeticiones accidentales. Mantén privados los respaldos y las sesiones.
 
 ### Pruebas

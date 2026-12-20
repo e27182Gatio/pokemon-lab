@@ -167,7 +167,15 @@ static const char* nameOf(uint16_t s){int d=dex(s);return d?species_names[d]:"De
 
 static void icon(int x,int y,Pokemon &m,int scale,uint16_t bg){
  int d=dex(m.species);if(!d)return;
- const SpriteAsset &a=sprite_assets[(d-1)*2+int(m.shiny)];
+ static_assert(sizeof(SpriteAsset)==544,"SD atlas format");
+ SpriteAsset a;uint32_t checksum=0;
+ FsFile f;
+ if(mounted)f=disk.open("/PL17/ATLAS.BIN",O_RDONLY);
+ if(!f||f.size()!=423056||!f.seekSet(((d-1)*2+int(m.shiny))*548)||
+    f.read(&a,sizeof a)!=sizeof a||f.read(&checksum,4)!=4||crc32((const uint8_t*)&a,sizeof a)!=checksum){
+   char label[12];snprintf(label,sizeof label,"#%03d",d);
+   txt(x+3,y+11,m.shiny?GOLD:MINT,1,label);return;
+ }
  for(int j=0;j<32;j++)for(int i=0;i<32;i++){
   int v=a.pix[j*16+i/2];v=i%2?v&15:v>>4;
   if(v)canvas.fillRect(x+scale*i,y+scale*j,scale,scale,a.pal[v]);
@@ -181,6 +189,7 @@ static void colors(){
 #include "browse.h"
 #include "switch15.h"
 #include "radio16.h"
+#include "files17.h"
 static void drawBox(){
  if(!canvas.getBuffer())return;
  static int lastView=-1;
@@ -188,6 +197,7 @@ static void drawBox(){
  char b[80];auto& st=box.state;int page=selected/15;
  canvas.fillScreen(BG);canvas.setTextWrap(false);
  if(!ready){txt(8,6,GOLD,2,"ERROR NVS");sendBand(0,32);return;}
+ if(view==10||view==11){files17::draw();return;}
  if(view==9){radio16::draw();return;}
  if(view==8){draw15();return;}
  if(view>=5){draw14();return;}
@@ -196,9 +206,12 @@ static void drawBox(){
   lcd.setTextSize(1);lcd.setTextColor(FG);lcd.setCursor(60,115);lcd.print("Toca el centro de la cruz amarilla");
   int x=phase?297:22;lcd.drawFastHLine(x-15,22,31,GOLD);lcd.drawFastVLine(x,7,31,GOLD);return;
  }
- snprintf(b,sizeof b,"V1.6.0 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,8,MINT,2,b);
+ snprintf(b,sizeof b,"V1.7.0 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,8,MINT,2,b);
  if(view==0){
-  canvas.fillRoundRect(224,2,92,28,6,PANEL);txt(239,12,MINT,1,"RADIO WIFI");
+  canvas.fillScreen(BG);
+  snprintf(b,sizeof b,"V1.7 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,12,MINT,1,b);
+  canvas.fillRoundRect(105,1,116,30,5,MINT);txt(133,12,BG,1,"ARCHIVOS");
+  canvas.fillRoundRect(224,1,92,30,5,PANEL);txt(239,12,MINT,1,"RADIO WIFI");
  }else txt(237,10,MUTED,1,touch?(orient<0?"SIN CALIBRAR":"TACTIL OK"):"SOLO BOOT");
  sendBand(0,32);
  auto&r=st.slots[selected];Pokemon m{};
@@ -317,7 +330,9 @@ static void tap(int x,int y){
   if(orient&4)y=239-y;
   if(x<0||x>=320||y<0||y>=240)return;
   int k=min(2,x/106);
-  if(view==9)radio16::tapRadio(k,y);
+  if(view==10||view==11)files17::tap(x,y);
+  else if(view==0&&x>=105&&x<221&&y<32&&!linked15)files17::open(false);
+  else if(view==9)radio16::tapRadio(k,y);
   else if((view==0&&x>=224&&y<32)||(view==2&&y>=160&&y<200)){
    if(!linked15){view=9;moving=-1;notice[0]=0;}
   }
@@ -408,7 +423,7 @@ void setup(){
   int c=prefs.getUChar("color",0);inv=c&1;bgr=(c>>1)&1;
   orient=prefs.getUChar("orient",255);if(orient>7)orient=-1;
  }
- colors();probeSD();Serial.printf("V1.6.0 TOUCH=%d %s\n",touch,card);
+ colors();probeSD();Serial.printf("V1.7.0 TOUCH=%d %s\n",touch,card);
  
  pinMode(27,OUTPUT);digitalWrite(27,HIGH);
  for(int i=0;i<SLOTS;i++)if(box.state.slots[i].len){selected=i;break;}
@@ -433,8 +448,10 @@ void loop(){
   if(radio16::phase==radio16::Running&&strcmp(s,"VERSION")&&strcmp(s,"DEVICE")&&strcmp(s,"STATUS")){
    Serial.println("ERR RADIO_BUSY");continue;
   }
+  if(!strcmp(s,"HELLO")||!strcmp(s,"END"))files17::length=files17::offset=0;
+  if(!strncmp(s,"I17 ",4)){files17::usb(s+4);continue;}
   if(!strncmp(s,"PL15 ",5)){
-   if(view==9){Serial.println("ERR CLOSE_RADIO");continue;}
+   if(view>=9){Serial.println("ERR CLOSE_PANEL");continue;}
    cmd15(s+5);continue;
   }
   if(!strcmp(s,"BOXES")||!strncmp(s,"FIND ",5)){
@@ -461,7 +478,7 @@ void loop(){
    executeTransfer(selected);drawBox();
    Serial.println(!strncmp(notice,"Copiado",7)?"OK COPY":"ERR COPY");continue;
   }
-  if(!strcmp(s,"VERSION")){Serial.printf("OK VERSION 1.6.0 bank=%d storage=%s sd=%d touch=%d orient=%d\n",bank,bank?"SD":"NVS",mounted,touch,orient);continue;}
+  if(!strcmp(s,"VERSION")){Serial.printf("OK VERSION 1.7.0 bank=%d storage=%s sd=%d touch=%d orient=%d\n",bank,bank?"SD":"NVS",mounted,touch,orient);continue;}
   if(!strcmp(s,"CALIBRATE")&&!active&&ready&&touch){settings(2);drawBox();Serial.println("OK CALIBRATE");continue;}
   if(!strcmp(s,"DEVICE")){Serial.println(ready?"OK GUITION SOLO 1":"ERR NVS");continue;}
   if(!strcmp(s,"SDTEST")){

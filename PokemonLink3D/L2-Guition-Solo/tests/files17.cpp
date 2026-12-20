@@ -1,0 +1,89 @@
+// Exercise the exact firmware parser, box writes and SD browser on a virtual card.
+#include <algorithm>
+#include <cstdint>
+#include <cstdlib>
+#include <cstdio>
+#include <cstring>
+#include <cassert>
+#include <map>
+#include <string>
+#include <vector>
+#include <fstream>
+#include <iostream>
+#include <fcntl.h>
+#include "receipt15.h"
+using namespace plbox;
+using std::min;
+static std::map<std::string,std::vector<uint8_t>> card;
+struct FsFile{
+ std::string path;
+ int offset=0;
+ explicit operator bool()const{return isDirectory()||card.count(path);}
+ bool isDirectory()const{return path=="/IMPORT"||path=="/PL15";}
+ size_t getName(char*dest,size_t n){return snprintf(dest,n,"%s",path.substr(path.rfind('/')+1).c_str());}
+ bool openNext(FsFile*dir,int){
+  int k=0;
+  for(auto& row:card)if(row.first.find(dir->path+"/")==0&&k++==dir->offset){
+   path=row.first;dir->offset++;return true;
+  }
+  return false;
+ }
+ void close(){}
+ size_t size()const{return card.at(path).size();}
+ int read(void*d,int n){memcpy(d,card.at(path).data(),n);return n;}
+};
+struct {
+ FsFile open(const char*p,int){return {p};}
+ bool exists(const char*p){return bool(FsFile{p});}
+}disk;
+struct Memory:Backend{bool commit(const State&s)override{return valid(s);}} memory;
+static Box box(memory);
+static Receipt15 incoming15;
+bool store15(){
+ if(!incoming15.complete())return false;
+ char path[40];snprintf(path,sizeof path,"/PL15/%08X.PA9",incoming15.hash);
+ std::vector<uint8_t> b(incoming15.bytes,incoming15.bytes+incoming15.length);
+ return card.emplace(path,b).first->second==b;
+}
+static int bank=1,selected=0,view=0,moving=-1,last=0;
+static char notice[48];
+static bool mounted=true,ready=true,active=true,linked15=false;
+static int MINT,BG,FG,PANEL,MUTED,GOLD;
+struct{template<class...T>void fillRoundRect(T...){}}canvas;
+void drawBox(){}
+void txt(int,int,int,int,const char*){}
+void sendBand(int y,int h){assert(h<=48&&y+h<=240);}
+void bottom14(const char*,const char*,const char*){}
+void icon(int,int,Pokemon&,int,int){}
+const char* nameOf(uint16_t){return "TEST";}
+int dex(uint16_t i){return i;}
+void yield(){}
+int millis(){return 1;}
+struct {void println(const char*s){puts(s);}template<class...Args>void printf(const char*f,Args...a){std::printf(f,a...);}}Serial;
+#include "files17.h"
+int main(int argc,char**argv){
+ using namespace files17;
+ if(argc==2){
+  std::ifstream f(argv[1],std::ios::binary);
+  card["/IMPORT/test.pk3"]=std::vector<uint8_t>(std::istreambuf_iterator<char>(f),{});
+  open(false);assert(count==1);tap(4,48);draw();
+  if(!validFile){puts(message);return 1;}
+  tap(248,218);assert(occupied(box.state)==1);open(false);tap(4,48);tap(248,218);assert(occupied(box.state)==1);
+  printf("PASS SD species=%u len=%u\n",item.p.species,item.size);
+  return 0;
+ }
+ std::string cmd;
+ while(std::getline(std::cin,cmd)){
+  if(cmd.find("I17 ")==0)usb(cmd.c_str()+4);
+  else if(cmd.find("GET ")==0){
+   int i=atoi(cmd.c_str()+4);auto&r=box.state.slots[i-1];char buf[201];tohex(r.pk,r.len,buf);
+   printf("PK3 %d %08X %s\n",i,crc32(r.pk,r.len),buf);
+  }else if(cmd=="PA9"){
+   open(true);draw();assert(count==2);tap(4,56);draw();assert(validFile);
+   card["/IMPORT/a.pa9"]=card.begin()->second;
+   open(false);tap(0,50);assert(validFile);card["/IMPORT/a.pa9"][8]^=1;
+   tap(230,204);assert(!validFile);puts("OK PA9");
+  }else abort();
+  fflush(stdout);
+ }
+}
