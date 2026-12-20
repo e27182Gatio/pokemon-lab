@@ -1,49 +1,46 @@
-# Pokémon Link · GUITION SOLO 1.2.1
+# Pokémon Link · Guition Solo 1.3.0
 
-Actualización exclusiva para la misma GUITION ESP32 clásica de 4 MB con V1.2 instalada y funcional. Sin S3, consola ni Wokwi. Conserva plsolo1 / box, el protocolo USB y los 30 registros originales. Usar solo.py de V1.2.1 después de actualizar. No publicar respaldos ni datos personales.
+Para la JC2432W328 con ESP32 clásico, flash de 4 MiB y Solo 1.2.1 funcional. Conserva ST7789, ajustes de color, orientación, NVS plsolo1/box, archivos /PL12/BxxA.BIN y BxxB.BIN y el protocolo USB. No requiere un S3. Cada caja tiene 30 casillas en dos páginas. IN0 usa la memoria interna y SD1 a SD8 usan microSD FAT32 o exFAT.
 
-## Instalar desde el ZIP L2-Guition-Solo-V1.2.1
+## Actualizar desde el ZIP de firmware en Mac
 
-Desde el entorno virtual de esptool 5 con pyserial, en la carpeta extraída, cerrar otros monitores seriales. Primero verificar que la consulta indique el inventario esperado. Guardar la flash actual en un archivo nuevo, aparte de la copia de fábrica.
+Cierra el monitor serial. Descomprime el ZIP y abre Terminal en la carpeta que contiene firmware.bin. Si ya tienes un entorno virtual con esptool 5 y pyserial, actívalo y omite la instalación.
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install 'esptool>=5,<6' pyserial
 shasum -a 256 -c SHA256SUMS.txt
-python ../L2-Guition-Solo-V1.2/solo.py /dev/cu.usbserial-110
+ls /dev/cu.*
 ```
 
-Solo para la tabla de particiones de Solo V1.2, sin borrar NVS ni reescribir el arranque:
+Confirma el puerto. Con la V1.2.1 todavía instalada y la tarjeta puesta, exporta las nueve cajas a una carpeta nueva. Durante la lectura deja libre la pantalla. Comprueba que index.json y los PK3 esperados estén presentes. El respaldo exporta registros ocupados y su posición. Para conservar también el historial, copia la carpeta PL12 desde la tarjeta con la placa apagada.
 
 ```bash
 port=/dev/cu.usbserial-110
-backup="$HOME/Documents/PokemonLink-Backups/SOLO12-$(date +%Y%m%d-%H%M%S).bin"
-python -m esptool -p "$port" -b 115200 read-flash 0 ALL "$backup" &&
-python -m esptool -p "$port" -b 115200 verify-flash 0 "$backup" &&
-python -m esptool -p "$port" -b 115200 write-flash 0x10000 firmware.bin
+dest="$HOME/Documents/PokemonLink-Backups/solo-$(date +%Y%m%d-%H%M%S)"
+python backup.py "$port" "$dest" &&
+python -m esptool --chip esp32 -p "$port" -b 115200 read-flash 0 0x400000 "$dest/flash121.bin" &&
+python -m esptool --chip esp32 -p "$port" -b 115200 verify-flash 0 "$dest/flash121.bin"
 ```
 
-Consultar de nuevo con solo.py. Si hay error de NVS o cambia la cantidad de registros, detenerse y conservar el respaldo.
+Solo si la verificación y el inventario son correctos, con la tabla de particiones de Solo 1.2.1 sin modificar, instala únicamente la aplicación. No uses erase-flash. Conserva la copia privada de la flash.
 
-## Diagnóstico V1.2.1
-
-Ejecuta `python solo.py /dev/cu.usbserial-110 --sd` o toca PROBAR SD. Cada prueba vuelve a IN0 y muestra su número. Prueba 4, 2 y 1 MHz hasta el primer éxito. SPI fallo indica que la tarjeta no se inicializó. Fallo volumen significa que respondió pero no se pudo montar el sistema de archivos. Fallo al abrir raíz indica que el volumen se montó pero no se pudo abrir el directorio principal. OK indica acceso al directorio raíz, sin probar escritura. El diagnóstico no crea archivos ni formatea la tarjeta.
-
-## Uso
-- Toca una vez y luego las cruces amarillas superior izquierda y superior derecha. Se guardan intercambio de ejes y orientación (no escala). GPIO 33/32, I2C 0x15 provisional. Sin respuesta, usar BOOT y anotar el mensaje de inicio a 115200.
-- Dos páginas de 15. Tocar un registro abre la ficha. Estrella dorada para shiny. En caja BOOT corto avanza, largo abre ficha o ajustes si la casilla está vacía. En ficha BOOT corto recorre ocupadas, largo vuelve.
-- Ajustes permite cambiar inversión y RGB/BGR, recalibrar y volver a probar SD (SPI 18/19/23 CS5). En ajustes BOOT corto invierte colores. No formatea ni mueve el inventario. SdFat 2.2.3 admite FAT32 y exFAT.
-- Se dibujan franjas de 48 líneas solo al cambiar contenido. Falta validar táctil, colores, SD y tiempos en hardware.
-- Atlas y nombres procedentes del proceso de L2-SIM-Dual, consultar sus créditos. Para compilar usar .github/workflows/guition-solo.yml de esta rama.
-
-## Cajas y PK3 en 1.2.1
-IN0 conserva los 30 registros de la flash interna. CAMBIAR SD recorre SD1 a SD8 y vuelve a IN0. Cada caja tiene dos páginas. Ficha > MOVER > casilla vacía cambia de sitio en la misma caja. Se puede cambiar de página o cancelar. AJUSTES > PROBAR SD vuelve a IN0. Insertar o retirar la tarjeta con la placa apagada. Mantener copia de seguridad. No formateamos. No tocar la pantalla durante operaciones USB.
-
-Cada caja SD se guarda en /PL12/B01A.BIN y B01B.BIN (análogamente hasta 08), dos instantáneas alternas con CRC. La primera modificación crea la primera copia. En caso de corrupción se intenta la revisión válida más reciente. No es un respaldo externo. Si las dos están corruptas la caja no se carga. Las cajas SD no contienen PK3 sueltos.
-
-Ejemplo de copia por USB para la casilla 1 interna:
-```sh
-python solo.py /dev/cu.usbserial-110 --box 0 --export 1 --out copia.pk3
-python solo.py /dev/cu.usbserial-110 copia.pk3 --box 1
-python solo.py /dev/cu.usbserial-110 --box 1
+```bash
+python -m esptool --chip esp32 -p "$port" -b 115200 write-flash 0x10000 firmware.bin &&
+python solo.py "$port" --box 1
 ```
-No se elimina el original ni se sobrescribe el archivo exportado. Se conservan los PK3 de 80 o 100 bytes. Los duplicados se comprueban por caja. El inicio es siempre IN0.
-Para el futuro visor 3D, identificar la especie con dex(m.species), el color con m.shiny y cargar el modelo aparte del inventario. Esta versión solo usa gráficos 2D.
+
+## Prueba en la placa
+
+En Serial USB Terminal, 115200 8N1, terminación LF, envía DEVICE, VERSION, BANK 1, STATUS y GET 1 por separado. VERSION informa del medio activo, estado de la SD y detección del touch. SDTEST vuelve a IN0. CALIBRATE inicia la calibración si el controlador I2C responde. Toca las dos cruces soltando entre ellas. La consola registra las coordenadas al tocar.
+
+- Toca una casilla ocupada para ver la ficha, con naturaleza, movimientos, IV y EV. El nivel y los PS se muestran para registros de equipo de 100 bytes. La estrella marca los shiny.
+- MOVER en la barra inferior reubica dentro de la misma caja. Para cambiar de caja, toca COPIAR / MOVER A OTRA CAJA junto al CRC. Selecciona destino y modo, toca REVISAR, comprueba la primera casilla libre y toca CONFIRMAR. VOLVER cancela.
+- Prueba primero COPIAR a una caja vacía. Apaga y vuelve a verificar los dos registros por GET. MOVER guarda y relee el destino antes de quitar el original. Un corte entre escrituras puede dejar dos copias. Si hay un error comprueba ambas cajas antes de reintentar. Nunca extraigas la SD encendida.
+- Sin touch, BOOT corto avanza y BOOT largo abre o vuelve. En la cuadrícula, mantener 2,2 segundos y soltar cambia de banco. Desde USB, COPY 1 2 XXXXXXXX copia la casilla 1 del banco activo a la primera libre del banco 2. Sustituye las ocho X por el CRC de GET 1. El origen queda seleccionado. No hay borrado por USB.
+- Si el registro falta, revisa el banco y el diagnóstico antes de importar. Para reimportar un PK3 usa python solo.py "$port" archivo.pk3 --box 2 en una caja disponible. Se ocupa la primera casilla libre y se verifica la lectura. No se restaura automáticamente la posición ni el historial.
+
+## Desarrollo
+
+Desde PokemonLink3D/L2-Guition-Solo ejecuta sh tests/run.sh con g++, Python 3 y pyserial. La compilación requiere el directorio hermano L2-SIM-Dual. El flujo guition-solo.yml genera el atlas con build_assets.py y ejecuta pio run. El binario de aplicación corresponde a .pio/build/guition/firmware.bin. El proyecto gestiona archivos PK3 locales. No se conecta a una consola ni a HOME.

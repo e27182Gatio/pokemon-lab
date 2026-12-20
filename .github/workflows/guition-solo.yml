@@ -1,7 +1,7 @@
 name: L2 GUITION SOLO
 on:
   push:
-    branches: [l2-guition-solo-v1.2.1]
+    branches: [l2-guition-solo-v1.3.0]
     paths: ['PokemonLink3D/L2-Guition-Solo/**','.github/workflows/guition-solo.yml']
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install platformio==6.1.18 Pillow==11.3.0
+      - run: python -m pip install platformio==6.1.18 Pillow==11.3.0 pyserial==3.5
       - name: Retrieve pinned Gen III artwork and build atlas
         run: |
           git init /tmp/pokesprites
@@ -26,15 +26,16 @@ jobs:
           python scripts/build_assets.py /tmp/pokesprites/sprites/pokemon/versions/generation-iii/firered-leafgreen
       - run: |
           cd PokemonLink3D/L2-Guition-Solo
-          python -m py_compile solo.py
+          python -m py_compile solo.py backup.py
+          sh tests/run.sh
           pio run
           mkdir dist
-          cp solo.py dist/
+          cp solo.py backup.py README.md dist/
           cp .pio/build/guition/firmware.bin dist/
           cd dist
-          sha256sum *.bin solo.py > SHA256SUMS.txt
+          sha256sum *.bin solo.py backup.py README.md > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: L2-Guition-Solo-V1.2.1
+          name: L2-Guition-Solo-V1.3.0
           path: PokemonLink3D/L2-Guition-Solo/dist/
           if-no-files-found: error
