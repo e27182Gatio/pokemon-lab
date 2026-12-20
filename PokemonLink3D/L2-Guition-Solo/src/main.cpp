@@ -180,6 +180,7 @@ static void colors(){
 }
 #include "browse.h"
 #include "switch15.h"
+#include "radio16.h"
 static void drawBox(){
  if(!canvas.getBuffer())return;
  static int lastView=-1;
@@ -187,6 +188,7 @@ static void drawBox(){
  char b[80];auto& st=box.state;int page=selected/15;
  canvas.fillScreen(BG);canvas.setTextWrap(false);
  if(!ready){txt(8,6,GOLD,2,"ERROR NVS");sendBand(0,32);return;}
+ if(view==9){radio16::draw();return;}
  if(view==8){draw15();return;}
  if(view>=5){draw14();return;}
  if(view==3){
@@ -194,8 +196,10 @@ static void drawBox(){
   lcd.setTextSize(1);lcd.setTextColor(FG);lcd.setCursor(60,115);lcd.print("Toca el centro de la cruz amarilla");
   int x=phase?297:22;lcd.drawFastHLine(x-15,22,31,GOLD);lcd.drawFastVLine(x,7,31,GOLD);return;
  }
- snprintf(b,sizeof b,"V1.5.0 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,8,MINT,2,b);
- txt(237,10,MUTED,1,touch?(orient<0?"SIN CALIBRAR":"TACTIL OK"):"SOLO BOOT");
+ snprintf(b,sizeof b,"V1.6.0 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,8,MINT,2,b);
+ if(view==0){
+  canvas.fillRoundRect(224,2,92,28,6,PANEL);txt(239,12,MINT,1,"RADIO WIFI");
+ }else txt(237,10,MUTED,1,touch?(orient<0?"SIN CALIBRAR":"TACTIL OK"):"SOLO BOOT");
  sendBand(0,32);
  auto&r=st.slots[selected];Pokemon m{};
  bool ok=r.len&&!decode(r.pk,r.len,m);
@@ -252,7 +256,7 @@ static void drawBox(){
   txt(10,5,FG,2,"Diagnostico");txt(10,30,MINT,1,card);sendBand(32,44);
   for(int i=0;i<3;i++){canvas.fillRect(8+i*104,1,96,20,i==0?0xf800:i==1?0x07e0:0x001f);txt(12+i*104,27,FG,1,i==0?"ROJO":i==1?"VERDE":"AZUL");}sendBand(76,44);
   txt(8,4,FG,1,"Toca para ajustar:");txt(8,22,MINT,1,"INVERTIR        RGB/BGR       CALIBRAR");sendBand(120,40);
-  txt(8,8,MUTED,1,"BOOT corto: avanzar  |  largo: abrir / volver");sendBand(160,40);
+  canvas.fillRoundRect(7,1,306,36,5,PANEL);txt(56,14,MINT,1,"RADIO WI-FI   /   MEDIR RENDIMIENTO");sendBand(160,40);
  }
  const char*labels[3][3]={{page?"01 - 15":"16 - 30",moving>=0?"CANCELAR":"CAJAS","AJUSTES"},{"CAJA","SIGUIENTE","MOVER"},{"CAJA","PROBAR SD","COLOR"}};
  for(int j=0;j<3;j++){canvas.fillRoundRect(2+j*106,2,102,36,5,PANEL);txt(21+j*106,16,MINT,1,labels[view][j]);}sendBand(200,40);
@@ -313,7 +317,11 @@ static void tap(int x,int y){
   if(orient&4)y=239-y;
   if(x<0||x>=320||y<0||y>=240)return;
   int k=min(2,x/106);
-  if(view==8)tap15(x,y);
+  if(view==9)radio16::tapRadio(k,y);
+  else if((view==0&&x>=224&&y<32)||(view==2&&y>=160&&y<200)){
+   if(!linked15){view=9;moving=-1;notice[0]=0;}
+  }
+  else if(view==8)tap15(x,y);
   else if(view>=5)tap14(x,y);
   else if(view==4){
    if(y>=200){
@@ -359,7 +367,9 @@ static void pollPanel(uint32_t now){
  int key=digitalRead(0);if(prev!=key){change=now;prev=key;}
  if(now-change>40&&stable!=key){stable=key;if(!key)press=now;
  else if(ready){
-  if(now-press>=2200&&view==0){
+  if(view==9)radio16::tapRadio(now-press>=650?0:2,210);
+  else if(now-press>=4000&&view==0&&!linked15){moving=-1;view=9;}
+  else if(now-press>=2200&&view==0){
    if(mounted&&switchBox((bank+1)%9))selected=0;
    else strcpy(notice,"Revisa SD. Ajustes > Probar SD");
   }else if(now-press>=650){moving=-1;notice[0]=0;if(view)view=0;else view=box.state.slots[selected].len?1:2;}
@@ -398,7 +408,7 @@ void setup(){
   int c=prefs.getUChar("color",0);inv=c&1;bgr=(c>>1)&1;
   orient=prefs.getUChar("orient",255);if(orient>7)orient=-1;
  }
- colors();probeSD();Serial.printf("V1.5.0 TOUCH=%d %s\n",touch,card);
+ colors();probeSD();Serial.printf("V1.6.0 TOUCH=%d %s\n",touch,card);
  
  pinMode(27,OUTPUT);digitalWrite(27,HIGH);
  for(int i=0;i<SLOTS;i++)if(box.state.slots[i].len){selected=i;break;}
@@ -409,12 +419,27 @@ void loop(){
  uint32_t now=millis();hostLine.tick(now);tick15(now);
  if(active&&elapsed(now,last,15000)){active=false;Serial.println("ERR LINK_TIMEOUT");}
  if(!active)pollPanel(now);
+ radio16::tick();
  while(Serial.available())if(auto s=hostLine.feed(Serial.read(),millis())){
-  if(!strncmp(s,"PL15 ",5)){cmd15(s+5);continue;}
+  if(!strcmp(s,"RADIO")){radio16::report();continue;}
+  if(!strcmp(s,"RADIO STOP")){
+   if(radio16::phase==radio16::Running){radio16::finish(radio16::Cancelled);drawBox();}
+   Serial.println("OK RADIO STOP");continue;
+  }
+  if(!strcmp(s,"RADIO TEST")){
+   if(!ready||active||linked15||radio16::phase==radio16::Running){Serial.println("ERR BUSY");continue;}
+   moving=-1;view=9;radio16::start();drawBox();Serial.println("OK RADIO TEST");continue;
+  }
+  if(radio16::phase==radio16::Running&&strcmp(s,"VERSION")&&strcmp(s,"DEVICE")&&strcmp(s,"STATUS")){
+   Serial.println("ERR RADIO_BUSY");continue;
+  }
+  if(!strncmp(s,"PL15 ",5)){
+   if(view==9){Serial.println("ERR CLOSE_RADIO");continue;}
+   cmd15(s+5);continue;
+  }
   if(!strcmp(s,"BOXES")||!strncmp(s,"FIND ",5)){
    if(active||!ready||view>=5){Serial.println("ERR BUSY");continue;}
-   if(!strncmp(s,"PL15 ",5)){cmd15(s+5);continue;}
-  if(!strcmp(s,"BOXES"))report14(0,false,true);
+   if(!strcmp(s,"BOXES"))report14(0,false,true);
    else if(!strcmp(s+5,"SHINY"))report14(0,true,false);
    else{
     int id=atoi(s+5);
@@ -436,7 +461,7 @@ void loop(){
    executeTransfer(selected);drawBox();
    Serial.println(!strncmp(notice,"Copiado",7)?"OK COPY":"ERR COPY");continue;
   }
-  if(!strcmp(s,"VERSION")){Serial.printf("OK VERSION 1.5.0 bank=%d storage=%s sd=%d touch=%d orient=%d\n",bank,bank?"SD":"NVS",mounted,touch,orient);continue;}
+  if(!strcmp(s,"VERSION")){Serial.printf("OK VERSION 1.6.0 bank=%d storage=%s sd=%d touch=%d orient=%d\n",bank,bank?"SD":"NVS",mounted,touch,orient);continue;}
   if(!strcmp(s,"CALIBRATE")&&!active&&ready&&touch){settings(2);drawBox();Serial.println("OK CALIBRATE");continue;}
   if(!strcmp(s,"DEVICE")){Serial.println(ready?"OK GUITION SOLO 1":"ERR NVS");continue;}
   if(!strcmp(s,"SDTEST")){

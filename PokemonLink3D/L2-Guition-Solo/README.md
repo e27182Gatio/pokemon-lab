@@ -1,56 +1,37 @@
-# Pokémon Link · Guition Solo 1.5.0
+# Pokémon Link · Guition Solo 1.6.0
 
-Para la JC2432W328 con ESP32 clásico, flash de 4 MiB y Solo 1.3.0, 1.4.0 o 1.4.1 funcional. Conserva ST7789, ajustes de color, orientación, NVS plsolo1/box, archivos /PL12/BxxA.BIN y BxxB.BIN y el protocolo USB. No requiere un S3. Cada caja tiene 30 casillas en dos páginas. IN0 usa la memoria interna y SD1 a SD8 usan microSD FAT32 o exFAT.
+Firmware para JC2432W328 con ESP32 clásico y flash de 4 MiB. El diagnóstico se ejecuta en la radio de la Guition con alimentación USB o batería, sin Mac, PKHeX, otra placa ni conexión a Internet. Conserva las cajas PK3, la carpeta PL15, la calibración y las funciones anteriores. Esta versión mide la radio Wi-Fi. El intercambio autónomo con Nintendo Switch sigue pendiente. La función SWITCH LINK de la V1.5 permanece como opción externa independiente.
 
-## Actualizar desde Solo 1.3.0, 1.4.0 o 1.4.1 en Mac
+## Instalación en Mac desde 1.3.0, 1.4.0, 1.4.1 o 1.5.0
 
-Cierra el monitor serie con Ctrl+] y deja la microSD puesta. Extrae el ZIP y abre la carpeta que contiene firmware.bin en VS Code. En Terminal ejecuta `bash actualizar.sh`. Si cambió el puerto usa `bash actualizar.sh /dev/cu.usbserial-110` con el nombre actual. Se requiere python3 e Internet para instalar las dependencias. La herramienta crea .venv, comprueba los hashes, la versión de origen y la SD. Exporta las nueve cajas y verifica una copia completa de los 4 MiB de flash en ~/Documents/PokemonLink-Backups. Si las cantidades son las esperadas, escribe INSTALAR. Solo se actualiza la aplicación en 0x10000. Al final compara todos los PK3 por banco y posición. No toques la pantalla hasta terminar. La copia de la flash no incluye la microSD. Para conservar su historial completo respalda también PL12 con la placa apagada.
-
-## Switch Link 1.5 · Leyendas Pokémon Z-A
-
-### Primera prueba con la Guition y el Mac
-
-El monitor serie debe estar cerrado. Ejecuta desde la carpeta extraída después de actualizar la placa.
+1. Guarda una copia de la microSD con la placa apagada si necesitas conservar también los archivos PA9, el historial y otros archivos de la tarjeta. Inserta la microSD, conecta la Guition y cierra el monitor serie con Ctrl+].
+2. Descomprime el ZIP en una carpeta nueva. Abre la carpeta que contiene firmware.bin en VS Code. Ejecuta en la terminal:
 
 ```bash
-source .venv/bin/activate
-python switch.py preparar prueba01
+bash actualizar.sh
 ```
 
-Espera a ver OK VERSION 1.5.0 antes de usar el táctil. Abrir el USB puede reiniciar la Guition. Entra en CAJAS, elige SD1, abre la ficha de un Pokémon y toca SWITCH LINK → LEYENDAS Z-A → PREPARAR. El Mac comprueba dos lecturas y guarda una copia en ~/Documents/PokemonLink-Sesiones/prueba01/origen.pk3, con plan.json e historial.jsonl. La selección previa se conserva en su caja. Elige un nombre nuevo para cada intento. Para otro puerto usa por ejemplo python switch.py --port /dev/cu.usbserial-110 preparar prueba02.
+3. Si cambió el puerto, usa `ls /dev/cu.*` y pasa el nombre completo como argumento de actualizar.sh. Se requiere python3 y conexión para instalar dependencias. El instalador crea .venv, comprueba hashes, exporta las nueve cajas, guarda los 4 MiB de flash y verifica el respaldo y la partición. La carpeta privada está en ~/Documents/PokemonLink-Backups/pre160-… El respaldo de flash no incluye la tarjeta.
+4. Si los conteos coinciden con tu inventario, escribe INSTALAR. Se actualiza únicamente la aplicación en 0x10000. No toques la pantalla hasta que termine de comparar las cajas. Si aparece una diferencia conserva ambos respaldos y evita escribir en la tarjeta.
 
-Esta prueba termina al mostrar PREPARADO. No abre ninguna conexión con la consola. Puedes practicar con un ejemplar de simulación, pero para probar un intercambio real comienza una sesión nueva con un Pokémon propio compatible con el juego. La opción ROJO F. / VERDE H. guarda la selección FRLG. Sigue la sección de link.py para formar el equipo de dos.
+## Primera prueba autónoma
 
-### Conversión local opcional
+1. Alimenta la Guition y abre **RADIO WIFI** arriba a la derecha en la cuadrícula o en **AJUSTES → RADIO WI-FI**. La radio permanece apagada hasta que pulsas **INICIAR**. Cierra primero cualquier sesión USB de Switch Link.
+2. Durante el barrido puedes pulsar DETENER o VOLVER. El firmware escucha pasivamente durante 180 ms por canal permitido por el controlador. A los 12 segundos cancela un barrido que no responde. Al completar o cancelar se detiene y libera el controlador Wi-Fi.
+3. Revisa el total de puntos de acceso, señal máxima en dBm y duración. Una cifra menos negativa indica mayor intensidad. La gráfica muestra la cantidad por canal en una muestra de hasta 64 puntos. Las barras se ajustan al máximo de cada barrido. Un canal en cero puede quedar fuera de la región del controlador. No se muestran ni se escriben SSID o direcciones MAC. Un resultado vacío no basta para diagnosticar una falla.
+4. Toca MEMORIA para revisar RAM interna libre antes del ensayo, mínimo observado, RAM final, mayor bloque disponible, frecuencia de CPU y pausa máxima del bucle. La pausa incluye inicialización y redibujado. La primera ejecución crea el bucle de eventos del sistema, que queda en memoria. Compara la segunda y la tercera en las mismas condiciones.
+5. Toca GUARDAR INFORME CSV EN SD para crear y releer un archivo nuevo en /PL16/. No se sobrescriben archivos existentes. Repite dos veces y guarda cada medición. Al terminar toca VOLVER y abre SD1 para comprobar tu caja. Apaga la placa antes de retirar la microSD.
 
-Requiere el proyecto externo https://github.com/Decryptu/pokeldn con su entorno .venv y su servicio PKHeX operativo. switch.py usa las interfaces Python SERVICE.import_file y validate, y bin/za_host.py del proyecto fuente. Instalar únicamente la app gráfica no proporciona estas rutas. Se puede cambiar la ruta pasando --host antes de la acción. La compatibilidad se basa en la interfaz de main revisada para esta entrega. Una versión distinta puede requerir ajustes.
+Si no hay táctil, en la cuadrícula mantén BOOT al menos cuatro segundos y suelta para abrir el diagnóstico. En esa vista un toque corto inicia, cancela o repite y uno largo vuelve. Mantener BOOT entre 2,2 y 4 segundos en la cuadrícula sigue cambiando de banco.
 
-```bash
-python switch.py --host "$HOME/Documents/pokeldn" validar prueba01
-python switch.py historial prueba01
-```
+## Monitor opcional a 115200 baudios
 
-El servicio intenta convertir la copia a PA9. Revisa los cambios reportados en oferta.json. La conversión puede alterar datos. Si falla, conserva el original y revisa el motivo en el Mac. La validez de un archivo no garantiza que el juego o HOME lo acepte. El programa no genera identificadores de HOME ni transfiere a HOME.
+- `VERSION` identifica la compilación.
+- `RADIO TEST` inicia la misma prueba. `RADIO STOP` la cancela.
+- `RADIO` muestra el último estado y las cifras en bytes y milisegundos. El estado DONE indica que terminó el barrido, incluso si detectó cero puntos. RSSI 0 significa sin muestra. Los errores muestran un código y la etapa en pantalla. Si aparece un fallo al apagar o liberar la radio, reinicia la placa.
+- Durante la medición se permiten consultas de estado y se bloquean los cambios de inventario por USB. Sal de RADIO WIFI antes de abrir Switch Link.
 
-### Intercambio real experimental
-
-Requiere un host PokeLDN ya configurado y probado por separado, con sus requisitos locales y una segunda placa de radio compatible. Consulta https://decryptu.github.io/pokeldn/usage.html y https://decryptu.github.io/pokeldn/hardware_esp32.html. La Guition conserva el firmware del banco. La radio necesita su propio puerto y su propio firmware. No compartas archivos de claves ni los guardes en la sesión. La herramienta delega la conexión en el host externo. No se ha probado con una Switch física.
-
-Ejecuta ls /dev/cu.* antes y después de conectar la radio. Sustituye PUERTO_RADIO por el dispositivo de la segunda placa. El programa rechaza el puerto de la Guition.
-
-```bash
-python switch.py za prueba01 --radio /dev/cu.PUERTO_RADIO
-```
-
-1. Revisa la oferta. El intercambio cambia la partida y puede ser irreversible. Escribe INTERCAMBIAR solo cuando quieras iniciar una sesión real. La salida del host aparece en Terminal.
-2. Espera a RADIO_EN_ESPERA. En Z-A elige intercambio en conexión local. Usa el código de ocho cifras mostrado por el Mac. Comprueba el nombre de la otra parte y ambos Pokémon en pantalla antes de aceptar. No inicies un segundo intercambio en esa sesión.
-3. La Guition muestra el estado que informa el proceso externo. USB ACTIVO indica comunicación con el Mac. CONSOLA_CONECTADA indica que una consola se unió, sin confirmar que se intercambiaron Pokémon. El host tiene un plazo de cinco minutos y solicita cerrar al volver a las cajas. No desconectes las placas durante la animación.
-4. El Mac conserva recibido.pa9. Solo si el juego confirma el resultado escribe RECIBIDO. La Guition verifica el CRC y relee el archivo en la SD. Los PA9 se guardan en /PL15/<CRC>.PA9, fuera de las nueve cajas PK3. En esta versión se consultan como archivos y por historial desde el Mac. No retires la microSD con la placa encendida.
-5. Si la SD falló después de recibir el archivo, usa python switch.py guardar prueba01 para repetir únicamente el archivado de una recepción registrada. Nunca repitas el intercambio para recuperar un archivo. Si la sesión terminó de forma inesperada comprueba primero el juego y el directorio de sesión. El archivo intento protege frente a repeticiones accidentales. Mantén privados los respaldos y las sesiones.
-
-### Pruebas
-
-El flujo de CI ejecuta pruebas de inventario, exportación, traslados y protocolo USB, más los tamaños PA9 de 328 y 344 bytes, CRC, sesión repetida, cancelación y archivos modificados. Las pruebas automatizadas usan un doble del servicio, una placa simulada y un host simulado. No prueban recepción de radio, compatibilidad del Pokémon ni aceptación real del juego.
+Se hicieron pruebas de compilación y simulación del controlador, estadísticas, cancelación, tiempo de espera y almacenamiento. Hace falta verificar la recepción física, la memoria dinámica y la interacción táctil en la placa.
 
 ## Buscar en Guition
 
@@ -112,3 +93,50 @@ Desde PokemonLink3D/L2-Guition-Solo ejecuta sh tests/run.sh con g++, Python 3 y 
 ## Prueba opcional de ida y vuelta por USB
 
 Se conserva roundtrip.py de la V1.4.0. Consulta python roundtrip.py -h. Guarda un archivo nuevo, escribe en una caja vacía distinta de la original y verifica ambos extremos. Esta prueba sí escribe en destino. Para solo lectura usa python link.py probar 1/1.
+
+## Anexo opcional de Switch Link 1.5 · Leyendas Pokémon Z-A
+
+### Primera prueba con la Guition y el Mac
+
+El monitor serie debe estar cerrado. Ejecuta desde la carpeta extraída después de actualizar la placa.
+
+```bash
+source .venv/bin/activate
+python switch.py preparar prueba01
+```
+
+Espera a ver OK VERSION 1.6.0 antes de usar el táctil. Abrir el USB puede reiniciar la Guition. Entra en CAJAS, elige SD1, abre la ficha de un Pokémon y toca SWITCH LINK → LEYENDAS Z-A → PREPARAR. El Mac comprueba dos lecturas y guarda una copia en ~/Documents/PokemonLink-Sesiones/prueba01/origen.pk3, con plan.json e historial.jsonl. La selección previa se conserva en su caja. Elige un nombre nuevo para cada intento. Para otro puerto usa por ejemplo python switch.py --port /dev/cu.usbserial-110 preparar prueba02.
+
+Esta prueba termina al mostrar PREPARADO. No abre ninguna conexión con la consola. Puedes practicar con un ejemplar de simulación, pero para probar un intercambio real comienza una sesión nueva con un Pokémon propio compatible con el juego. La opción ROJO F. / VERDE H. guarda la selección FRLG. Sigue la sección de link.py para formar el equipo de dos.
+
+### Conversión local opcional
+
+Requiere el proyecto externo https://github.com/Decryptu/pokeldn con su entorno .venv y su servicio PKHeX operativo. switch.py usa las interfaces Python SERVICE.import_file y validate, y bin/za_host.py del proyecto fuente. Instalar únicamente la app gráfica no proporciona estas rutas. Se puede cambiar la ruta pasando --host antes de la acción. La compatibilidad se basa en la interfaz de main revisada para esta entrega. Una versión distinta puede requerir ajustes.
+
+```bash
+python switch.py --host "$HOME/Documents/pokeldn" validar prueba01
+python switch.py historial prueba01
+```
+
+El servicio intenta convertir la copia a PA9. Revisa los cambios reportados en oferta.json. La conversión puede alterar datos. Si falla, conserva el original y revisa el motivo en el Mac. La validez de un archivo no garantiza que el juego o HOME lo acepte. El programa no genera identificadores de HOME ni transfiere a HOME.
+
+### Intercambio real experimental
+
+Requiere un host PokeLDN ya configurado y probado por separado, con sus requisitos locales y una segunda placa de radio compatible. Consulta https://decryptu.github.io/pokeldn/usage.html y https://decryptu.github.io/pokeldn/hardware_esp32.html. La Guition conserva el firmware del banco. La radio necesita su propio puerto y su propio firmware. No compartas archivos de claves ni los guardes en la sesión. La herramienta delega la conexión en el host externo. No se ha probado con una Switch física.
+
+Ejecuta ls /dev/cu.* antes y después de conectar la radio. Sustituye PUERTO_RADIO por el dispositivo de la segunda placa. El programa rechaza el puerto de la Guition.
+
+```bash
+python switch.py za prueba01 --radio /dev/cu.PUERTO_RADIO
+```
+
+1. Revisa la oferta. El intercambio cambia la partida y puede ser irreversible. Escribe INTERCAMBIAR solo cuando quieras iniciar una sesión real. La salida del host aparece en Terminal.
+2. Espera a RADIO_EN_ESPERA. En Z-A elige intercambio en conexión local. Usa el código de ocho cifras mostrado por el Mac. Comprueba el nombre de la otra parte y ambos Pokémon en pantalla antes de aceptar. No inicies un segundo intercambio en esa sesión.
+3. La Guition muestra el estado que informa el proceso externo. USB ACTIVO indica comunicación con el Mac. CONSOLA_CONECTADA indica que una consola se unió, sin confirmar que se intercambiaron Pokémon. El host tiene un plazo de cinco minutos y solicita cerrar al volver a las cajas. No desconectes las placas durante la animación.
+4. El Mac conserva recibido.pa9. Solo si el juego confirma el resultado escribe RECIBIDO. La Guition verifica el CRC y relee el archivo en la SD. Los PA9 se guardan en /PL15/<CRC>.PA9, fuera de las nueve cajas PK3. En esta versión se consultan como archivos y por historial desde el Mac. No retires la microSD con la placa encendida.
+5. Si la SD falló después de recibir el archivo, usa python switch.py guardar prueba01 para repetir únicamente el archivado de una recepción registrada. Nunca repitas el intercambio para recuperar un archivo. Si la sesión terminó de forma inesperada comprueba primero el juego y el directorio de sesión. El archivo intento protege frente a repeticiones accidentales. Mantén privados los respaldos y las sesiones.
+
+### Pruebas
+
+El flujo de CI ejecuta pruebas de inventario, exportación, traslados y protocolo USB, más los tamaños PA9 de 328 y 344 bytes, CRC, sesión repetida, cancelación y archivos modificados. Las pruebas automatizadas usan un doble del servicio, una placa simulada y un host simulado. No prueban recepción de radio, compatibilidad del Pokémon ni aceptación real del juego.
+
