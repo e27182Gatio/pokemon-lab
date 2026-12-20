@@ -99,7 +99,7 @@ static void grid(bool z){
  const char*hint=z?(!available?"Revisa microSD":!total?"Banco vacio. Importa un PA9":*summary?summary:"Selecciona un Pokemon"):
  (*notice?notice:moving>=0?"Elige destino libre":*summary?summary:"Casilla libre");
  txt(7,7,FG,1,hint);sendBand(176,24);
- bottom14(p?"ANTERIOR":"","JUEGOS",p+1<n?"SIGUIENTE":"");
+ bottom14(p?"DESLIZA >":"","MENU",p+1<n?"< DESLIZA":"");
 }
 static void tap(int x,int y){
  if(linked15)return;

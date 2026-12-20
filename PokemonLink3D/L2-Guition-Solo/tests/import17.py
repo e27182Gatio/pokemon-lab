@@ -77,3 +77,19 @@ if atlas.exists():
 port.p.stdin.close()
 assert port.p.wait()==0
 print("PASS USB18 cancel, recovery, CRC, paths, file and atlas")
+
+import enlace,tempfile
+port=Port()
+p=bytearray(344)
+struct.pack_into("<HH",p,6,158,158)
+assert cargar.send(port,".pa9",p)[0]=="Guardado"
+check("PICK20","OK PICK")
+with tempfile.TemporaryDirectory() as t:
+    dest=enlace.receive(port,pathlib.Path(t))
+    assert dest.read_bytes()==p
+    assert enlace.receive(port,pathlib.Path(t))==dest
+check("CLOSE20","OK CLOSE")
+check("CRYSTAL OFFER","ERR SELECT_PA9")
+port.p.stdin.close()
+assert port.p.wait()==0
+print("PASS V2 PA9 host export, exact match, repeat, closed view")

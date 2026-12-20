@@ -22,8 +22,8 @@ with serial.Serial(sys.argv[1],115200,timeout=.5,write_timeout=3) as s:
         raise SystemExit("Comprueba la versión y la microSD. Proceso detenido.")
 PY
 }
-version 1.3.0,1.4.0,1.4.1,1.5.0,1.6.0,1.7.0,1.8.0
-dest="$HOME/Documents/PokemonLink-Backups/pre190-$(date +%Y%m%d-%H%M%S)"
+version 1.3.0,1.4.0,1.4.1,1.5.0,1.6.0,1.7.0,1.8.0,1.9.0
+dest="$HOME/Documents/PokemonLink-Backups/pre200-$(date +%Y%m%d-%H%M%S)"
 echo "Respaldo privado en $dest"
 python backup.py "$port" "$dest"
 esp() { python -m esptool --chip esp32 -p "$port" -b 115200 "$@"; }
@@ -42,7 +42,7 @@ read -r -p "Revisa los conteos y el respaldo. Escribe INSTALAR para actualizar: 
 esp write-flash 0x10000 firmware.bin
 esp verify-flash 0x10000 firmware.bin
 sleep 2
-version 1.9.0
+version 2.0.0
 python backup.py "$port" "$dest/despues"
 python - "$dest" <<'PY'
 import json,sys,pathlib
@@ -52,5 +52,7 @@ def records(root):
 before=records(p)
 if before!=records(p/"despues"):
     raise SystemExit("Diferencia en registros. No escribas en las cajas. Conserva ambos respaldos.")
-print("V1.9.0 verificada.",len(before),"registros sin cambios.")
+print("V2.0.0 verificada.",len(before),"registros sin cambios.")
 PY
+
+python sd.py --puerto "$port" cristal

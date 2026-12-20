@@ -29,9 +29,10 @@ struct FsFile{
   return false;
  }
  size_t write(uint8_t*b,size_t n){auto&v=card[path];v.insert(v.end(),b,b+n);return n;}
+ bool seekSet(unsigned n){offset=n;return n<=size();}
  void close(){}
  size_t size()const{return card.at(path).size();}
- int read(void*d,int n){memcpy(d,card.at(path).data()+offset,n);offset+=n;return n;}
+ int read(void*d,int n){if(offset+n>size())return -1;memcpy(d,card.at(path).data()+offset,n);offset+=n;return n;}
 };
 struct {
  FsFile open(const char*p,int flags){if(flags&O_CREAT)card[p]={};return {p};}
@@ -53,7 +54,7 @@ static int bank=1,selected=0,view=0,moving=-1,last=0;
 static char notice[48];
 static bool mounted=true,ready=true,active=true,linked15=false;
 static int MINT,BG,FG,PANEL,MUTED,GOLD;
-struct{template<class...T>void fillRoundRect(T...){}template<class...T>void drawRoundRect(T...){}template<class...T>void fillRect(T...){}}canvas;
+struct{template<class...T>void drawRect(T...){}template<class...T>void fillTriangle(T...){}template<class...T>void fillRoundRect(T...){}template<class...T>void drawRoundRect(T...){}template<class...T>void fillRect(T...){}}canvas;
 void drawBox(){}
 void txt(int,int,int,int,const char*){}
 void sendBand(int y,int h){assert(h<=48&&y+h<=240);}
@@ -70,8 +71,33 @@ static int target=0,icons=0;
 static bool confirming=false,moveMode=false;
 void scan14(){}
 void relocate(int){}
-void drawDex(int,int,int d,bool){assert(d==158);icons++;}
+void drawDex(int,int,int d,bool,int=1){assert(d==158);icons++;}
 #include "library19.h"
+static int stage15=0;
+struct{unsigned getUInt(const char*,unsigned v){return v;}void putUInt(const char*,unsigned){}}prefs;
+static const char*nature_names[25]={};
+#include "crystal20.h"
+static void test20(){
+ using namespace crystal;
+ for(auto&str:nature_names)str="TEST";
+ for(auto file:{"DEX20.BIN","CRYS20.BIN"}){
+  std::string path=std::string("/USB/")+file;
+  std::ifstream f("../../../dist200"+path,std::ios::binary);
+  if(f)card[path]=std::vector<uint8_t>(std::istreambuf_iterator<char>(f),{});
+ }
+ init();view=15;draw();gesture(80,100,0,0,30);assert(view==12);draw();
+ gesture(210,50,0,0,0);assert(view==16);draw();
+ gesture(100,55,-112,0,0);assert(gamePage==1);draw();
+ gesture(100,170,0,0,0);assert(view==13);
+ gesture(15,46,0,0,0);gesture(256,53,0,0,0);assert(view==14);
+ if(loaded){assert(mon.d==158);assert(loadArt(158,true,false));}
+ for(int i=0;i<4;i++){assert(screen==i);draw();gesture(107,120,-110,1,45);}
+ gesture(60,35,0,0,600);assert(rear);draw();
+ gesture(152,218,0,0,20);assert(view==17);draw();
+ view=0;selected=0;begin(false);assert(mon.d==158&&view==1);draw();
+ if(loaded)assert(!strcmp(mon.name,"TOTODILE"));
+ puts("PASS Crystal menu, swipe, rear, detail and local handoff");
+}
 static void test19(){
  view=12;lib19::menu();
  lib19::tap(40,45);assert(view==0);
@@ -105,13 +131,18 @@ int main(int argc,char**argv){
   open(false);assert(count==1);tap(4,48);draw();
   if(!validFile){puts(message);return 1;}
   tap(248,218);assert(occupied(box.state)==1);open(false);tap(4,48);tap(248,218);assert(occupied(box.state)==1);
-  test19();
   printf("PASS SD species=%u len=%u\n",item.p.species,item.size);
+  test19();test20();
   return 0;
  }
  std::string cmd;
  while(std::getline(std::cin,cmd)){
-  if(cmd=="SEED"){card[usb18::atlas]={1,2};puts("OK");}
+  if(cmd=="PICK20"){
+   active=false;lib19::za(0);lib19::pick=0;crystal::begin(true);assert(view==14);
+   crystal::gesture(159,225,0,0,35);assert(view==17);puts("OK PICK");
+  }else if(cmd=="CLOSE20"){view=12;puts("OK CLOSE");}
+  else if(crystal::export9(cmd.c_str())){}
+  else if(cmd=="SEED"){card[usb18::atlas]={1,2};puts("OK");}
   else if(cmd=="CHECK"){assert(card.at(usb18::atlas).size()==2);puts("OK");}
   else if(cmd=="RESTORE"){assert(disk.rename(usb18::atlas,usb18::backup));usb18::recover();puts("OK");}
   else if(cmd.find("FS18 ")==0)usb18::command18(cmd.c_str()+5);

@@ -1,4 +1,4 @@
-"""Administrador de microSD de Guition Solo 1.9 por USB."""
+"""Administrador de microSD de Guition Solo 2.0 por USB."""
 import argparse
 from pathlib import Path
 import re
@@ -45,6 +45,7 @@ def main():
     p.add_argument('--puerto',default='/dev/cu.usbserial-110')
     sub=p.add_subparsers(dest='accion',required=True)
     sub.add_parser('sprites')
+    sub.add_parser('cristal')
     for op in ('listar','crear'):
         sub.add_parser(op).add_argument('ruta')
     a=sub.add_parser('subir')
@@ -55,10 +56,17 @@ def main():
         time.sleep(3)
         port.reset_input_buffer()
         v=query(port,'VERSION','OK VERSION ').split()
-        if v[2]!='1.9.0' or 'sd=1' not in v:
-            raise RuntimeError("Se requiere V1.9.0 con microSD montada")
+        if v[2]!='2.0.0' or 'sd=1' not in v:
+            raise RuntimeError("Se requiere V2.0.0 con microSD montada")
         query(port,'FS18 CANCEL','OK CANCEL')
-        if a.accion=='sprites':
+        if a.accion=='cristal':
+            root=Path(__file__).resolve().parent
+            query(port,'FS18 MKDIR /USB','OK MKDIR')
+            for rel in ['PL17/ATLAS.BIN','USB/DEX20.BIN','USB/CRYS20.BIN']:
+                upload(port,root/rel,'/'+rel)
+            print('Recursos verificados. Reiniciando la Guition.')
+            query(port,'REBOOT','OK REBOOT')
+        elif a.accion=='sprites':
             upload(port,Path(__file__).resolve().parent/'PL17/ATLAS.BIN','/PL17/ATLAS.BIN')
         elif a.accion=='crear':
             print(query(port,'FS18 MKDIR '+remote(a.ruta),'OK MKDIR'))
