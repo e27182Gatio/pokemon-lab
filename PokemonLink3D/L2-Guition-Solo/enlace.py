@@ -1,4 +1,4 @@
-"""Copia local de un PA9 seleccionado en Guition. Nunca modifica el banco."""
+"""Crystal USB. --prueba compara sin escribir. --recibir requiere GUARDAR en la Guition."""
 import argparse, time, zlib
 from pathlib import Path
 import serial
