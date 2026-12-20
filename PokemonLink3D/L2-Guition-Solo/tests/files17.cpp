@@ -53,7 +53,7 @@ static int bank=1,selected=0,view=0,moving=-1,last=0;
 static char notice[48];
 static bool mounted=true,ready=true,active=true,linked15=false;
 static int MINT,BG,FG,PANEL,MUTED,GOLD;
-struct{template<class...T>void fillRoundRect(T...){}}canvas;
+struct{template<class...T>void fillRoundRect(T...){}template<class...T>void drawRoundRect(T...){}template<class...T>void fillRect(T...){}}canvas;
 void drawBox(){}
 void txt(int,int,int,int,const char*){}
 void sendBand(int y,int h){assert(h<=48&&y+h<=240);}
@@ -66,6 +66,37 @@ int millis(){return 1;}
 struct {void println(const char*s){puts(s);}template<class...Args>void printf(const char*f,Args...a){std::printf(f,a...);}}Serial;
 #include "files17.h"
 #include "usb18.h"
+static int target=0,icons=0;
+static bool confirming=false,moveMode=false;
+void scan14(){}
+void relocate(int){}
+void drawDex(int,int,int d,bool){assert(d==158);icons++;}
+#include "library19.h"
+static void test19(){
+ view=12;lib19::menu();
+ lib19::tap(40,45);assert(view==0);
+ lib19::grid(false);assert(lib19::pages()==1);
+ lib19::tap(12,50);assert(view==0);
+ lib19::tap(270,50);assert(view==1);
+ view=0;lib19::tap(270,98);assert(moving==0);
+ lib19::tap(260,215);lib19::tap(260,215);assert(selected==24);
+ lib19::tap(210,162);assert(selected==24);
+ lib19::tap(150,222);assert(view==12&&moving==-1);
+ for(int i=0;i<25;i++){
+  std::vector<uint8_t> raw(328);
+  raw[6]=raw[8]=158;
+  card["/PL15/test"+std::to_string(i)+".pa9"]=raw;
+ }
+ auto original=card;
+ lib19::tap(220,50);assert(view==13&&lib19::total==25);
+ lib19::grid(true);assert(icons==12);
+ lib19::tap(300,217);lib19::tap(300,217);lib19::grid(true);
+ assert(lib19::page==2&&icons==13);
+ lib19::tap(8,50);lib19::tap(246,50);
+ assert(view==14&&files17::validFile);
+ files17::draw();lib19::tap(10,222);assert(view==13&&lib19::page==2);
+ assert(card==original);puts("PASS 1.9 PK3 and PA9 grid, touch, paging, preservation");
+}
 int main(int argc,char**argv){
  using namespace files17;
  if(argc==2){
@@ -74,6 +105,7 @@ int main(int argc,char**argv){
   open(false);assert(count==1);tap(4,48);draw();
   if(!validFile){puts(message);return 1;}
   tap(248,218);assert(occupied(box.state)==1);open(false);tap(4,48);tap(248,218);assert(occupied(box.state)==1);
+  test19();
   printf("PASS SD species=%u len=%u\n",item.p.species,item.size);
   return 0;
  }

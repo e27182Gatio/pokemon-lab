@@ -1,7 +1,7 @@
 name: L2 GUITION SOLO
 on:
   push:
-    branches: [l2-guition-solo-v1.8.0]
+    branches: [l2-guition-solo-v1.9.0]
     paths: ['PokemonLink3D/L2-Guition-Solo/**','.github/workflows/guition-solo.yml']
 permissions:
   contents: read
@@ -41,6 +41,6 @@ jobs:
           sha256sum *.bin PL17/ATLAS.BIN actualizar_rapido.sh sd.py cargar.py solo.py backup.py roundtrip.py link.py switch.py za_check.py actualizar.sh README.md > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: L2-Guition-Solo-V1.8.0
+          name: L2-Guition-Solo-V1.9.0
           path: PokemonLink3D/L2-Guition-Solo/dist/
           if-no-files-found: error

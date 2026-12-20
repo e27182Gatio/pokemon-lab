@@ -1,4 +1,4 @@
-"""Administrador de microSD de Guition Solo 1.8 por USB."""
+"""Administrador de microSD de Guition Solo 1.9 por USB."""
 import argparse
 from pathlib import Path
 import re
@@ -55,8 +55,8 @@ def main():
         time.sleep(3)
         port.reset_input_buffer()
         v=query(port,'VERSION','OK VERSION ').split()
-        if v[2]!='1.8.0' or 'sd=1' not in v:
-            raise RuntimeError("Se requiere V1.8.0 con microSD montada")
+        if v[2]!='1.9.0' or 'sd=1' not in v:
+            raise RuntimeError("Se requiere V1.9.0 con microSD montada")
         query(port,'FS18 CANCEL','OK CANCEL')
         if a.accion=='sprites':
             upload(port,Path(__file__).resolve().parent/'PL17/ATLAS.BIN','/PL17/ATLAS.BIN')

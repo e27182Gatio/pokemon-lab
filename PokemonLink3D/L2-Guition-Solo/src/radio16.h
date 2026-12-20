@@ -35,6 +35,8 @@ static void report(){
   Serial.println();
  }
 }
+static int peaks[16]={};
+static unsigned samples=0;
 static void finish(Phase target,const char* where="",esp_err_t code=ESP_OK){
  step=where;error=code;
  stats.sample(millis(),heap());
@@ -57,6 +59,10 @@ static void finish(Phase target,const char* where="",esp_err_t code=ESP_OK){
  }
  stats.after=heap();
  stats.largest=heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);
+ if(target==Finished){
+  if(samples==16){memmove(peaks,peaks+1,15*sizeof(int));--samples;}
+  peaks[samples++]=stats.used?stats.strongest:-128;
+ }
  phase=target;report();
 }
 static void start(){
@@ -159,19 +165,27 @@ static void draw(){
   bottom14("VOLVER","EN CURSO","DETENER");return;
  }
  if(phase==Finished&&!detail){
-  snprintf(b,sizeof b,"%u puntos de acceso",stats.visible);txt(9,5,FG,2,b);
-  if(stats.used)snprintf(b,sizeof b,"Pico %d dBm    Muestra %u    %lu ms",stats.strongest,stats.used,(unsigned long)stats.elapsed);
-  else snprintf(b,sizeof b,"Sin senal detectada en este barrido");
-  txt(10,28,GOLD,1,b);sendBand(32,42);
+  snprintf(b,sizeof b,"OK  %u AP   RAM %lu KiB    %lu ms",stats.visible,(unsigned long)(stats.after/1024),(unsigned long)stats.elapsed);
+  txt(8,6,MINT,1,b);txt(8,26,FG,1,"AP / CANAL");
+  if(stats.used)snprintf(b,sizeof b,"PICO %d dBm",stats.strongest);else strcpy(b,"SIN MUESTRAS");
+  txt(169,26,GOLD,1,b);sendBand(32,42);
   for(int i=0;i<14;i++){
    int h=stats.bar(i);
-   canvas.fillRect(10+i*22,3,14,39,PANEL);
-   if(h)canvas.fillRect(10+i*22,42-h,14,h,MINT);
+   canvas.fillRect(7+i*10,2,7,39,PANEL);
+   if(h)canvas.fillRect(7+i*10,41-h,7,h,MINT);
+  }
+  for(int i=0;i<16;i++){
+   canvas.fillRect(169+i*9,2,6,39,PANEL);
+   if(unsigned(i)<samples&&peaks[i]>-100){
+    int h=(100+peaks[i])*39/100;if(h>39)h=39;if(!h)h=1;
+    canvas.fillRect(169+i*9,41-h,6,h,GOLD);
+   }
   }
   sendBand(74,46);
-  for(int i=0;i<14;i++){snprintf(b,sizeof b,"%02d",i+1);txt(11+22*i,0,MUTED,1,b);}
-  txt(9,19,FG,1,"Puntos por canal   |   Toca para ver memoria");
-  sendBand(120,38);
+  txt(7,1,MUTED,1,"1    4    7    10    14");
+  txt(169,1,MUTED,1,"-100 a 0 dBm / 16 tests");
+  snprintf(b,sizeof b,"Min RAM %lu KiB   CPU %u MHz   Test %u",(unsigned long)(stats.low/1024),ESP.getCpuFreqMHz(),runId);
+  txt(8,20,FG,1,b);sendBand(120,38);
  }else if(phase==Finished){
   const char* names[]={"RAM antes","RAM minima medida","RAM al finalizar","Bloque mayor al final"};
   uint32_t values[]={stats.before,stats.low,stats.after,stats.largest};

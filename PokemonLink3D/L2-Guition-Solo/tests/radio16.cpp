@@ -96,5 +96,8 @@ int main(){
  assert(phase==Failed&&error==ESP_ERR_TIMEOUT&&!busy&&!eventOn);
  scanError=ESP_FAIL;start();assert(phase==Failed&&!busy&&!driver);
  scanError=0;start();tapRadio(0,210);assert(view==0&&!busy&&!driver);
+ assert(samples==2&&peaks[0]==-40&&peaks[1]==-128);
+ for(int i=0;i<18;i++){start();done(10);draw();}
+ assert(samples==16&&peaks[0]==-40&&peaks[15]==-40);
  puts("PASS V1.6 passive scan, statistics, bounded sample, CSV, duplicate, timeout, errors and cancellation");
 }
