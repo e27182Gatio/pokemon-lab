@@ -1,7 +1,7 @@
 name: L2 GUITION SOLO
 on:
   push:
-    branches: [l2-guition-solo-v1.4.1]
+    branches: [l2-guition-solo-v1.5.0]
     paths: ['PokemonLink3D/L2-Guition-Solo/**','.github/workflows/guition-solo.yml']
 permissions:
   contents: read
@@ -26,17 +26,17 @@ jobs:
           python scripts/build_assets.py /tmp/pokesprites/sprites/pokemon/versions/generation-iii/firered-leafgreen
       - run: |
           cd PokemonLink3D/L2-Guition-Solo
-          python -m py_compile solo.py backup.py roundtrip.py link.py
+          python -m py_compile solo.py backup.py roundtrip.py link.py switch.py za_check.py
           bash -n actualizar.sh
           sh tests/run.sh
           pio run
           mkdir dist
-          cp solo.py backup.py roundtrip.py link.py actualizar.sh README.md dist/
+          cp solo.py backup.py roundtrip.py link.py switch.py za_check.py actualizar.sh README.md dist/
           cp .pio/build/guition/firmware.bin dist/
           cd dist
-          sha256sum *.bin solo.py backup.py roundtrip.py link.py actualizar.sh README.md > SHA256SUMS.txt
+          sha256sum *.bin solo.py backup.py roundtrip.py link.py switch.py za_check.py actualizar.sh README.md > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: L2-Guition-Solo-V1.4.1
+          name: L2-Guition-Solo-V1.5.0
           path: PokemonLink3D/L2-Guition-Solo/dist/
           if-no-files-found: error

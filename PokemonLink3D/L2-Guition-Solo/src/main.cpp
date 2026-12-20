@@ -179,6 +179,7 @@ static void colors(){
  lcd.sendCommand(0x36,&m,1);
 }
 #include "browse.h"
+#include "switch15.h"
 static void drawBox(){
  if(!canvas.getBuffer())return;
  static int lastView=-1;
@@ -186,13 +187,14 @@ static void drawBox(){
  char b[80];auto& st=box.state;int page=selected/15;
  canvas.fillScreen(BG);canvas.setTextWrap(false);
  if(!ready){txt(8,6,GOLD,2,"ERROR NVS");sendBand(0,32);return;}
+ if(view==8){draw15();return;}
  if(view>=5){draw14();return;}
  if(view==3){
   lcd.fillScreen(BG);
   lcd.setTextSize(1);lcd.setTextColor(FG);lcd.setCursor(60,115);lcd.print("Toca el centro de la cruz amarilla");
   int x=phase?297:22;lcd.drawFastHLine(x-15,22,31,GOLD);lcd.drawFastVLine(x,7,31,GOLD);return;
  }
- snprintf(b,sizeof b,"V1.4.1 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,8,MINT,2,b);
+ snprintf(b,sizeof b,"V1.5.0 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,8,MINT,2,b);
  txt(237,10,MUTED,1,touch?(orient<0?"SIN CALIBRAR":"TACTIL OK"):"SOLO BOOT");
  sendBand(0,32);
  auto&r=st.slots[selected];Pokemon m{};
@@ -243,8 +245,9 @@ static void drawBox(){
   sendBand(74,46);
   txt(8,4,MUTED,1,"      PS   ATQ  DEF  VEL  AT.E DE.E");
   for(int j=0;j<2;j++){auto v=j?m.ev:m.iv;snprintf(b,sizeof b,"%s  %4u %4u %4u %4u %4u %4u",j?"EV":"IV",v[0],v[1],v[2],v[3],v[4],v[5]);txt(8,18+14*j,FG,1,b);}
-  sendBand(120,46);snprintf(b,sizeof b,"CRC %08lX",(unsigned long)crc32(r.pk,r.len));txt(8,12,MUTED,1,b);
-  canvas.fillRoundRect(119,1,197,31,5,PANEL);txt(136,12,MINT,1,"COPIAR / MOVER A OTRA CAJA");sendBand(166,34);
+  sendBand(120,46);
+  canvas.fillRoundRect(4,1,145,31,5,MINT);txt(42,12,BG,1,"SWITCH LINK");
+  canvas.fillRoundRect(153,1,163,31,5,PANEL);txt(177,12,MINT,1,"COPIAR / OTRA CAJA");sendBand(166,34);
  }else{
   txt(10,5,FG,2,"Diagnostico");txt(10,30,MINT,1,card);sendBand(32,44);
   for(int i=0;i<3;i++){canvas.fillRect(8+i*104,1,96,20,i==0?0xf800:i==1?0x07e0:0x001f);txt(12+i*104,27,FG,1,i==0?"ROJO":i==1?"VERDE":"AZUL");}sendBand(76,44);
@@ -310,7 +313,8 @@ static void tap(int x,int y){
   if(orient&4)y=239-y;
   if(x<0||x>=320||y<0||y>=240)return;
   int k=min(2,x/106);
-  if(view>=5)tap14(x,y);
+  if(view==8)tap15(x,y);
+  else if(view>=5)tap14(x,y);
   else if(view==4){
    if(y>=200){
     if(k==0){view=1;notice[0]=0;}
@@ -326,7 +330,9 @@ static void tap(int x,int y){
     if(t!=bank&&(!t||mounted))target=t;
     else {target=-1;strcpy(notice,"Elige otra caja disponible");}
    }
-  }else if(view==1&&y>=166&&y<200&&x>=119){
+  }else if(view==1&&y>=166&&y<200&&x<150){
+   view=8;stage15=linked15?1:0;
+  }else if(view==1&&y>=166&&y<200&&x>=153){
    if(!mounted){view=0;strcpy(notice,"Ajustes > Probar SD");}
    else{target=bank?0:1;view=4;moveMode=confirming=false;notice[0]=0;}
   }else if(y>=200){
@@ -392,7 +398,7 @@ void setup(){
   int c=prefs.getUChar("color",0);inv=c&1;bgr=(c>>1)&1;
   orient=prefs.getUChar("orient",255);if(orient>7)orient=-1;
  }
- colors();probeSD();Serial.printf("V1.4.1 TOUCH=%d %s\n",touch,card);
+ colors();probeSD();Serial.printf("V1.5.0 TOUCH=%d %s\n",touch,card);
  
  pinMode(27,OUTPUT);digitalWrite(27,HIGH);
  for(int i=0;i<SLOTS;i++)if(box.state.slots[i].len){selected=i;break;}
@@ -400,13 +406,15 @@ void setup(){
  Serial.printf("L2 SOLO READY | NVS=%s | restored=%d | count=%d | reset_reason=%d\n",ready?"OK":"FAIL",restored,occupied(box.state),int(esp_reset_reason()));
 }
 void loop(){
- uint32_t now=millis();hostLine.tick(now);
+ uint32_t now=millis();hostLine.tick(now);tick15(now);
  if(active&&elapsed(now,last,15000)){active=false;Serial.println("ERR LINK_TIMEOUT");}
  if(!active)pollPanel(now);
  while(Serial.available())if(auto s=hostLine.feed(Serial.read(),millis())){
+  if(!strncmp(s,"PL15 ",5)){cmd15(s+5);continue;}
   if(!strcmp(s,"BOXES")||!strncmp(s,"FIND ",5)){
    if(active||!ready||view>=5){Serial.println("ERR BUSY");continue;}
-   if(!strcmp(s,"BOXES"))report14(0,false,true);
+   if(!strncmp(s,"PL15 ",5)){cmd15(s+5);continue;}
+  if(!strcmp(s,"BOXES"))report14(0,false,true);
    else if(!strcmp(s+5,"SHINY"))report14(0,true,false);
    else{
     int id=atoi(s+5);
@@ -428,7 +436,7 @@ void loop(){
    executeTransfer(selected);drawBox();
    Serial.println(!strncmp(notice,"Copiado",7)?"OK COPY":"ERR COPY");continue;
   }
-  if(!strcmp(s,"VERSION")){Serial.printf("OK VERSION 1.4.1 bank=%d storage=%s sd=%d touch=%d orient=%d\n",bank,bank?"SD":"NVS",mounted,touch,orient);continue;}
+  if(!strcmp(s,"VERSION")){Serial.printf("OK VERSION 1.5.0 bank=%d storage=%s sd=%d touch=%d orient=%d\n",bank,bank?"SD":"NVS",mounted,touch,orient);continue;}
   if(!strcmp(s,"CALIBRATE")&&!active&&ready&&touch){settings(2);drawBox();Serial.println("OK CALIBRATE");continue;}
   if(!strcmp(s,"DEVICE")){Serial.println(ready?"OK GUITION SOLO 1":"ERR NVS");continue;}
   if(!strcmp(s,"SDTEST")){
