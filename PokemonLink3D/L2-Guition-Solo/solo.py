@@ -3,9 +3,10 @@ import argparse, pathlib, time, serial, zlib
 
 def query(s,cmd,prefix):
     s.write((cmd+"\n").encode())
-    end=time.monotonic()+8
+    end=time.monotonic()+60
     while time.monotonic()<end:
         line=s.readline().decode("ascii","replace").strip()
+        if line.startswith("SD "): print(line)
         if line.startswith("ERR"): raise RuntimeError(line)
         if line.startswith(prefix): return line
         if line.startswith("PK3 "): print(line[:15])
@@ -18,7 +19,9 @@ def main():
     p.add_argument("--box",type=int,choices=range(9),default=0)
     p.add_argument("--export",type=int,choices=range(1,31),metavar="SLOT")
     p.add_argument("--out",type=pathlib.Path)
+    p.add_argument("--sd",action="store_true",help="Diagnostico de tarjeta sin escribir")
     a=p.parse_args()
+    if a.sd and (a.file or a.export or a.out or a.box): p.error("--sd se usa solo")
     if bool(a.export)!=bool(a.out) or (a.export and a.file):
         p.error("Use --export SLOT --out FILE without an input PK3")
     pk=a.file.read_bytes() if a.file else None
@@ -27,6 +30,9 @@ def main():
         time.sleep(2.5)
         s.reset_input_buffer()
         print(query(s,"DEVICE","OK GUITION SOLO 1"))
+        if a.sd:
+            print(query(s,"SDTEST","OK SDTEST"))
+            return
         print(query(s,"BANK "+str(a.box),"OK BANK "+str(a.box)))
         if a.export:
             line=query(s,"GET "+str(a.export),"PK3 ").split()
@@ -51,4 +57,6 @@ def main():
             print("USB READBACK PASS",crc)
         print(query(s,"STATUS","OK STATUS"))
         print(query(s,"LIST","OK LIST"))
-if __name__=="__main__":main()
+if __name__=="__main__":
+    try: main()
+    except (RuntimeError,TimeoutError,OSError) as e: raise SystemExit("Error USB/SD: "+str(e))
