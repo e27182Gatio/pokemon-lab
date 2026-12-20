@@ -177,6 +177,91 @@ static void colors(){
  uint8_t m=0xA0|(bgr?8:0);
  lcd.sendCommand(0x36,&m,1);
 }
+// Search snapshots contain only locations and fingerprints, never PK3 copies.
+struct Hit { int boxId,slotId; uint32_t crc; };
+static Hit hits[270];
+static int wanted=0,totalHits=0,cursorHit=0,skipped=0;
+static bool shinyOnly=false;
+static void scanBoxes(){
+ totalHits=cursorHit=skipped=0;
+ for(int n=0;n<9;n++){
+  if(n!=bank){target=n;if(!loadOther()){skipped++;continue;}}
+  auto &st=n==bank?box.state:other.state;
+  for(int i=0;i<SLOTS;i++){
+   auto &r=st.slots[i];Pokemon m{};
+   if(!r.len||decode(r.pk,r.len,m))continue;
+   if((!wanted||dex(m.species)==wanted)&&(!shinyOnly||m.shiny))
+    hits[totalHits++]={n,i,crc32(r.pk,r.len)};
+  }
+ }
+ view=7;
+}
+static void drawFinder(){
+ char b[54];
+ if(view==5)txt(8,9,MINT,2,"Seleccionar caja");
+ else {
+  snprintf(b,sizeof b,"Dex %03d   %s",wanted,shinyOnly?"Solo shiny":"Todos");
+  txt(8,9,MINT,2,b);
+ }
+ sendBand(0,32);
+ if(view==7){
+  snprintf(b,sizeof b,"%d resultados | %d cajas sin leer",totalHits,skipped);
+  txt(6,12,GOLD,1,b);sendBand(32,36);
+  for(int j=0;j<4;j++){
+   int i=cursorHit+j;
+   if(i<totalHits){
+    auto &h=hits[i];
+    snprintf(b,sizeof b,"%03d   %s%d / %02d   %08lX",i+1,h.boxId?"SD":"IN",h.boxId,h.slotId+1,(unsigned long)h.crc);
+    canvas.fillRoundRect(3,1,314,31,4,PANEL);txt(12,12,FG,1,b);
+   }
+   sendBand(68+j*33,33);
+  }
+ }else{
+  txt(6,4,GOLD,1,*notice?notice:view==5?"IN0 interna   SD1-8 tarjeta":"000 = todas las especies. Numero nacional.");
+  sendBand(32,16);
+  for(int row=0;row<4;row++){
+   for(int col=0;col<3;col++){
+    int i=row*3+col,x=col*106;
+    if(view==5&&i>=9)continue;
+    if(view==5)snprintf(b,sizeof b,"%s%d",i?"SD":"IN",i);
+    else if(i<9)snprintf(b,sizeof b,"%d",i+1);
+    else strcpy(b,i==9?"BORRAR":i==10?"0":"LIMPIAR");
+    canvas.fillRoundRect(x+3,2,100,34,5,PANEL);
+    txt(x+53-6*strlen(b),11,view==5&&i&&!mounted?MUTED:FG,2,b);
+   }
+   sendBand(48+38*row,38);
+  }
+ }
+ const char *labels[]={"VOLVER",view==5?"BUSCAR":view==6?(shinyOnly?"SHINY SI":"SHINY NO"):"ANTERIOR",view==5?"SHINIES":view==6?"VER":"SIGUIENTE"};
+ for(int i=0;i<3;i++){canvas.fillRoundRect(2+i*106,2,102,36,5,PANEL);txt(24+i*106,16,MINT,1,labels[i]);}
+ sendBand(200,40);
+}
+static void tapFinder(int k,int y){
+ notice[0]=0;
+ if(y>=200){
+  if(!k){view=view==5?0:view-1;return;}
+  if(view==5){wanted=0;shinyOnly=k==2;view=6;if(shinyOnly)scanBoxes();}
+  else if(view==6){if(k==1)shinyOnly=!shinyOnly;else scanBoxes();}
+  else if(k==1&&cursorHit>=4)cursorHit-=4;
+  else if(k==2&&cursorHit+4<totalHits)cursorHit+=4;
+ }else if(view==7){
+  if(y<68)return;
+  int i=cursorHit+(y-68)/33;if(i>=totalHits)return;
+  auto h=hits[i];view=0;
+  if(!switchBox(h.boxId)){strcpy(notice,"Error de lectura");return;}
+  selected=h.slotId;auto &r=box.state.slots[selected];
+  if(!r.len||crc32(r.pk,r.len)!=h.crc)strcpy(notice,"Registro cambiado. Busca de nuevo.");
+  else view=1;
+ }else if(y>=48&&k>=0){
+  int i=(y-48)/38*3+k;
+  if(view==5){
+   if(i>=9)return;
+   if(switchBox(i)){selected=0;view=0;}else strcpy(notice,"Caja no disponible. Revisa SD.");
+  }else if(i==9)wanted/=10;
+  else if(i==11)wanted=0;
+  else {int v=wanted*10+(i==10?0:i+1);if(v>386)strcpy(notice,"Maximo 386. Usa BORRAR.");else wanted=v;}
+ }
+}
 static void drawBox(){
  if(!canvas.getBuffer())return;
  static int lastView=-1;
@@ -184,12 +269,13 @@ static void drawBox(){
  char b[80];auto& st=box.state;int page=selected/15;
  canvas.fillScreen(BG);canvas.setTextWrap(false);
  if(!ready){txt(8,6,GOLD,2,"ERROR NVS");sendBand(0,32);return;}
+ if(view>=5){drawFinder();return;}
  if(view==3){
   lcd.fillScreen(BG);
   lcd.setTextSize(1);lcd.setTextColor(FG);lcd.setCursor(60,115);lcd.print("Toca el centro de la cruz amarilla");
   int x=phase?297:22;lcd.drawFastHLine(x-15,22,31,GOLD);lcd.drawFastVLine(x,7,31,GOLD);return;
  }
- snprintf(b,sizeof b,"V1.3.0 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,8,MINT,2,b);
+ snprintf(b,sizeof b,"V1.4.0 %s%d %02d/30",bank?"SD":"IN",bank,occupied(st));txt(6,8,MINT,2,b);
  txt(237,10,MUTED,1,touch?(orient<0?"SIN CALIBRAR":"TACTIL OK"):"SOLO BOOT");
  sendBand(0,32);
  auto&r=st.slots[selected];Pokemon m{};
@@ -248,7 +334,7 @@ static void drawBox(){
   txt(8,4,FG,1,"Toca para ajustar:");txt(8,22,MINT,1,"INVERTIR        RGB/BGR       CALIBRAR");sendBand(120,40);
   txt(8,8,MUTED,1,"BOOT corto: avanzar  |  largo: abrir / volver");sendBand(160,40);
  }
- const char*labels[3][3]={{page?"01 - 15":"16 - 30",moving>=0?"CANCELAR":"CAMBIAR SD","AJUSTES"},{"CAJA","SIGUIENTE","MOVER"},{"CAJA","PROBAR SD","COLOR"}};
+ const char*labels[3][3]={{page?"01 - 15":"16 - 30",moving>=0?"CANCELAR":"CAJAS / BUSCAR","AJUSTES"},{"CAJA","SIGUIENTE","MOVER"},{"CAJA","PROBAR SD","COLOR"}};
  for(int j=0;j<3;j++){canvas.fillRoundRect(2+j*106,2,102,36,5,PANEL);txt(21+j*106,16,MINT,1,labels[view][j]);}sendBand(200,40);
 }
 
@@ -307,7 +393,8 @@ static void tap(int x,int y){
   if(orient&4)y=239-y;
   if(x<0||x>=320||y<0||y>=240)return;
   int k=min(2,x/106);
-  if(view==4){
+  if(view>=5)tapFinder(k,y);
+  else if(view==4){
    if(y>=200){
     if(k==0){view=1;notice[0]=0;}
     else if(k==1){moveMode=!moveMode;confirming=false;notice[0]=0;}
@@ -331,9 +418,7 @@ static void tap(int x,int y){
     if(k==0)selected=(selected+15)%30;
     else if(k==2){moving=-1;view=2;}
     else if(moving>=0)moving=-1;
-    else if(!mounted)strcpy(notice,"Sin SD. Ajustes > Probar SD");
-    else if(switchBox((bank+1)%9))selected=0;
-    else {switchBox(0);selected=0;strcpy(notice,"Error disk. Volviendo a interna.");}
+    else view=5;
    }
    else if(k==0)view=0;
    else if(view==1){if(k==1)nextSlot();else {moving=selected;notice[0]=0;view=0;}}
@@ -390,7 +475,7 @@ void setup(){
   int c=prefs.getUChar("color",0);inv=c&1;bgr=(c>>1)&1;
   orient=prefs.getUChar("orient",255);if(orient>7)orient=-1;
  }
- colors();probeSD();Serial.printf("V1.3.0 TOUCH=%d %s\n",touch,card);
+ colors();probeSD();Serial.printf("V1.4.0 TOUCH=%d %s\n",touch,card);
  
  pinMode(27,OUTPUT);digitalWrite(27,HIGH);
  for(int i=0;i<SLOTS;i++)if(box.state.slots[i].len){selected=i;break;}
@@ -415,7 +500,7 @@ void loop(){
    executeTransfer(selected);drawBox();
    Serial.println(!strncmp(notice,"Copiado",7)?"OK COPY":"ERR COPY");continue;
   }
-  if(!strcmp(s,"VERSION")){Serial.printf("OK VERSION 1.3.0 bank=%d storage=%s sd=%d touch=%d orient=%d\n",bank,bank?"SD":"NVS",mounted,touch,orient);continue;}
+  if(!strcmp(s,"VERSION")){Serial.printf("OK VERSION 1.4.0 bank=%d storage=%s sd=%d touch=%d orient=%d\n",bank,bank?"SD":"NVS",mounted,touch,orient);continue;}
   if(!strcmp(s,"CALIBRATE")&&!active&&ready&&touch){settings(2);drawBox();Serial.println("OK CALIBRATE");continue;}
   if(!strcmp(s,"DEVICE")){Serial.println(ready?"OK GUITION SOLO 1":"ERR NVS");continue;}
   if(!strcmp(s,"SDTEST")){
