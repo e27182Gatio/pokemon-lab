@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install platformio==6.1.18 Pillow==11.4.0 pyserial==3.5
+      - run: python -m pip install platformio==6.1.18 Pillow==11.3.0 pyserial==3.5
       - name: Retrieve pinned Gen III artwork and build atlas
         run: |
           git init /tmp/pokesprites
