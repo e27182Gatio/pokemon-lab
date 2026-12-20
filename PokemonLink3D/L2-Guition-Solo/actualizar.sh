@@ -52,5 +52,5 @@ def records(root):
 before=records(p)
 if before!=records(p/"despues"):
     raise SystemExit("Diferencia en registros. No escribas en las cajas. Conserva ambos respaldos.")
-print("V1.4.1 verificada.",len(before),"registros sin cambios.")
+print("V1.5.0 verificada.",len(before),"registros sin cambios.")
 PY
