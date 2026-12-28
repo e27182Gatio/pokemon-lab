@@ -1,0 +1,68 @@
+name: Crystal 2.7 Guition ST7789
+on:
+  push:
+    branches: [l2-guition-solo-v2.7.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container: espressif/idf:v6.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Decryptu/pokeldn
+          ref: 4ac3647db3a06202c61f58c00b0357cf9a68fe5f
+          persist-credentials: false
+      - name: Adaptar panel Guition JC2432W328
+        shell: bash
+        run: |
+          set -eu
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('firmware/esp32/main/panel_spi.c')
+          s=p.read_text()
+          start=s.index('/* 170x320 ST7789')
+          end=s.index('#else',start)
+          conf="""/* Crystal 2.7.0 ST7789 Guition JC2432W328, 320x240 */
+          #define LCD_HOST SPI2_HOST
+          #define LCD_CS 15
+          #define LCD_DC 2
+          #define LCD_SCK 14
+          #define LCD_MOSI 13
+          #define LCD_MODE 0
+          #define LCD_BACKLIGHT 27
+          #define BACKLIGHT_INVERT 0
+          #define LCD_W 320
+          #define LCD_H 240
+          #define LCD_CS_PER_COMMAND 1
+          #define OUT_W 320
+          #define OUT_H 160
+          #define MADCTL 0xA0
+          """
+          assert s.count("command(0x21, NULL, 0)")==1
+          p.write_text((s[:start]+conf+s[end:]).replace("command(0x21, NULL, 0)", "command(0x20, NULL, 0)"))
+          PY
+          mkdir dist
+          git -c safe.directory="$GITHUB_WORKSPACE" diff > dist/guition.patch
+          test -s dist/guition.patch
+      - name: Compilar radio ESP32 clasico
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          export POKELDN_DISPLAY=IDEASPARK19
+          cd firmware/esp32
+          idf.py set-target esp32
+          idf.py build
+          idf.py merge-bin -o "$GITHUB_WORKSPACE/dist/Crystal-2.7.0-Guition.bin"
+          cp build/pokeldn_radio.elf "$GITHUB_WORKSPACE/dist/"
+          cd "$GITHUB_WORKSPACE/dist"
+          test -s pokeldn_radio.elf
+          sha256sum *.bin *.elf *.patch > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Crystal-2.7.0-Guition
+          path: dist/
+          if-no-files-found: error
