@@ -1,0 +1,90 @@
+name: Crystal 2.7.1 Guition ST7789
+on:
+  push:
+    branches: [l2-guition-solo-v2.7.1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [Pantalla, Control]
+    env:
+      MODE: ${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container: espressif/idf:v6.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Decryptu/pokeldn
+          ref: 4ac3647db3a06202c61f58c00b0357cf9a68fe5f
+          persist-credentials: false
+      - name: Adaptar panel Guition JC2432W328
+        shell: bash
+        run: |
+          set -eu
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('firmware/esp32/main/panel_spi.c')
+          s=p.read_text()
+          start=s.index('/* 170x320 ST7789')
+          end=s.index('#else',start)
+          conf="""/* Crystal 2.7.1 ST7789 Guition JC2432W328, 320x240 */
+          #define LCD_HOST SPI2_HOST
+          #define LCD_CS 15
+          #define LCD_DC 2
+          #define LCD_SCK 14
+          #define LCD_MOSI 13
+          #define LCD_MODE 0
+          #define LCD_BACKLIGHT 27
+          #define BACKLIGHT_INVERT 0
+          #define LCD_W 320
+          #define LCD_H 240
+          #define LCD_CS_PER_COMMAND 1
+          #define OUT_W 320
+          #define OUT_H 160
+          #define MADCTL 0xA0
+          """
+          assert s.count("command(0x21, NULL, 0)")==1
+          p.write_text((s[:start]+conf+s[end:]).replace("command(0x21, NULL, 0)", "command(0x20, NULL, 0)"))
+          import os
+          mode=os.environ['MODE']
+          def edit(file, changes, prefix=''):
+              q=p.with_name(file)
+              t=q.read_text()
+              for a,b in changes:
+                  assert t.count(a)==1,a
+                  t=t.replace(a,b)
+              q.write_text(prefix+t)
+          edit('panel_spi.c',[('40000000, .mode','20000000, .mode'),('DUTY_MAX * 95','DUTY_MAX * CRYSTAL_BRIGHTNESS')], '#ifndef CRYSTAL_BRIGHTNESS\n#define CRYSTAL_BRIGHTNESS 35\n#endif\n')
+          edit('display.c',[('#define FRAME_MS 50','#define FRAME_MS 125'),('3072, NULL, 1, NULL,','4096, NULL, 1, &crystal_task,'),('    xTaskCreatePinnedToCore(display_task','    if (!s_commands) return false;\n    if (pdPASS != xTaskCreatePinnedToCore(display_task'),('configNUMBER_OF_CORES - 1);','configNUMBER_OF_CORES - 1)) { vQueueDelete(s_commands); s_commands = NULL; return false; }')], '#include "freertos/FreeRTOS.h"\n#include "freertos/task.h"\nstatic TaskHandle_t crystal_task;\nunsigned crystal_stack(void);\nunsigned crystal_stack(void) { return crystal_task ? (unsigned)uxTaskGetStackHighWaterMark(crystal_task) : 0; }\n')
+          start='display_start(display_state);'
+          if mode=='Control':
+              start='(void)display_state; gpio_set_direction(GPIO_NUM_27, GPIO_MODE_OUTPUT); gpio_set_level(GPIO_NUM_27, 0);'
+          edit('radio.c',[('display_start(display_state);',start),('usbwatch_report();','usbwatch_report();\n    wire_log("C271 '+mode+' reset=%d brownout=%d up_ms=%u", (int)esp_reset_reason(), esp_reset_reason()==ESP_RST_BROWNOUT, (unsigned)(esp_timer_get_time()/1000));\n    wire_log("C271 heap=%u min=%u lcd_stack=%u", (unsigned)esp_get_free_heap_size(), (unsigned)esp_get_minimum_free_heap_size(), crystal_stack());')], '#include "esp_system.h"\n#include "driver/gpio.h"\nextern unsigned crystal_stack(void);\n')
+          PY
+          mkdir dist
+          git -c safe.directory="$GITHUB_WORKSPACE" diff > dist/guition.patch
+          test -s dist/guition.patch
+      - name: Compilar radio ESP32 clasico
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          export POKELDN_DISPLAY=IDEASPARK19
+          cd firmware/esp32
+          idf.py set-target esp32
+          idf.py build
+          idf.py merge-bin -o "$GITHUB_WORKSPACE/dist/Crystal-2.7.1-Guition.bin"
+          cp build/pokeldn_radio.elf "$GITHUB_WORKSPACE/dist/"
+          cd "$GITHUB_WORKSPACE/dist"
+          test -s pokeldn_radio.elf
+          sha256sum *.bin *.elf *.patch > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Crystal-2.7.1-${{ matrix.mode }}
+          path: dist/
+          if-no-files-found: error
+
